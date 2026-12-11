@@ -1,0 +1,17 @@
+# Prompts used
+
+Tool: Claude Code (Sonnet 5.5; no Fable). Problem given at event start: "Design a solution to improve restaurant table reservations and seating management."
+
+| # | Goal | Prompt (summary of what I asked) | Outcome |
+|---|------|----------------------------------|---------|
+| 1 | Understand | Pasted the problem statement; asked for a plan in the playbook order | `docs/understanding.md`: scope, assumptions, success criteria |
+| 2 | Setup | Scaffold React + Tailwind + shadcn using the setup I had tested earlier | App skeleton that builds |
+| 3 | Rules | "Give me a system prompt that I'll use overall", then "make a final system prompt and do it" | `CLAUDE.md` with stack, features, logic rules, UI direction |
+| 4 | Core build | "Start building the booking form and floor plan" | `booking.ts` logic (tested), floor plan, booking form, waitlist, dashboard |
+| 5 | Unique idea | "The working logic should be so out of the box that it has not been implemented till now" | Chose Make Room re-packing; `docs/make-room.md` |
+| 6 | Build + test | "Build make room, first make an overall plan" | `planMakeRoom`, store action, UI; unit tests |
+| 7 | Verify | "Test" | Scripted click-through of dialog actions, waitlist, mobile; no page errors |
+
+## What AI got wrong / I corrected
+- Round tables rendered as ovals and a label overlapped a table; found from a screenshot and fixed.
+- Chose to keep Make Room depth-limited after reasoning about cost vs. benefit.
