@@ -13,9 +13,10 @@ interface Props {
   actions: Actions
   onSuggest: (ids: string[]) => void
   onTime: (min: number) => void
+  onBooked: (ids: string[]) => void
 }
 
-export function BookingForm({ state, now, actions, onSuggest, onTime }: Props) {
+export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }: Props) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [party, setParty] = useState(2)
@@ -70,6 +71,7 @@ export function BookingForm({ state, now, actions, onSuggest, onTime }: Props) {
         ? `Room made: moved ${plan.moves.length} booking${plan.moves.length > 1 ? 's' : ''}, booked ${target.tableIds.join(' + ')} for ${name.trim()}`
         : `Booked ${target.tableIds.join(' + ')} for ${name.trim()} at ${fmt12(toMin(time))}`,
     )
+    onBooked([...target.tableIds, ...(plan?.moves.flatMap((m) => m.to) ?? [])])
     setName(''); setPhone(''); setTime(''); setTouched(false)
   }
 
@@ -119,7 +121,7 @@ export function BookingForm({ state, now, actions, onSuggest, onTime }: Props) {
                 title={s.room ? 'Full, but I can make room' : undefined}
                 aria-pressed={time === s.time}
                 onClick={() => { setTime(s.time); if (date === todayStr()) onTime(toMin(s.time)) }}
-                className={`rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-all duration-150 active:scale-90 enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   time === s.time ? 'border-primary bg-primary text-primary-foreground'
                   : s.ok ? 'hover:bg-muted'
                   : s.room ? 'border-dashed border-primary/60 text-primary hover:bg-primary/10'
@@ -133,7 +135,7 @@ export function BookingForm({ state, now, actions, onSuggest, onTime }: Props) {
         )}
       </fieldset>
 
-      <div className="min-h-14 rounded-xl bg-muted p-3 text-sm" aria-live="polite">
+      <div key={`${target?.tableIds.join()}-${plan ? 'p' : 's'}`} className="tab-in min-h-14 rounded-xl bg-muted p-3 text-sm" aria-live="polite">
         {sug ? (
           <>
             <p className="font-semibold">

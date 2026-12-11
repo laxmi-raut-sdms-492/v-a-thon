@@ -149,3 +149,20 @@
   --ring: #1f4d3a;
   --clay: #b4533a;
 }
+
+/* Motion */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 rgba(31,77,58,.75); } 100% { box-shadow: 0 0 0 22px rgba(31,77,58,0); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.anim-rise { animation: rise .5s cubic-bezier(.2,.8,.2,1) backwards; }
+.anim-pop { animation: pop .45s cubic-bezier(.2,.8,.2,1) backwards; }
+.anim-flash { animation: flash .8s ease-out 3; }
+.anim-breathe { animation: breathe 1.3s ease-in-out infinite; }
+.tab-in { animation: rise .3s cubic-bezier(.2,.8,.2,1) backwards; }
+.spotlight { background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(31,77,58,.13), transparent 70%); opacity: 0; transition: opacity .25s; }
+.plan:hover .spotlight { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise, .anim-pop, .anim-flash, .anim-breathe, .tab-in { animation: none; }
+  .spotlight { display: none; }
+}

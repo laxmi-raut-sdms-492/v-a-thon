@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Users } from 'lucide-react'
 import type { Reservation, Table, TableInfo, TableStatus } from '@/lib/types'
 import { fmt12, nowMin, OPEN, CLOSE, tableInfo, toMin } from '@/lib/booking'
@@ -17,6 +18,34 @@ const DOT: Record<TableStatus, string> = {
 
 const first = (n: string) => n.split(' ')[0]
 
+
+/** Little chairs around a table so the floor reads like a real dining room. */
+function Chairs({ seats, shape }: { seats: number; shape: Table['shape'] }) {
+  const chair = 'absolute h-2.5 w-2.5 rounded-[4px] bg-current opacity-35 sm:h-3 sm:w-3'
+  if (shape === 'round') {
+    return (
+      <>
+        {Array.from({ length: seats }, (_, i) => {
+          const a = (i / seats) * Math.PI * 2 - Math.PI / 2
+          return (
+            <span
+              key={i} aria-hidden className={chair}
+              style={{ left: `calc(${50 + 62 * Math.cos(a)}% - 6px)`, top: `calc(${50 + 62 * Math.sin(a)}% - 6px)` }}
+            />
+          )
+        })}
+      </>
+    )
+  }
+  const top = Math.ceil(seats / 2)
+  const row = (n: number, pos: string) => (
+    <div className={`pointer-events-none absolute inset-x-3 flex justify-around ${pos}`} aria-hidden>
+      {Array.from({ length: n }, (_, i) => <span key={i} className="h-2.5 w-4 rounded-[4px] bg-current opacity-35 sm:h-3 sm:w-5" />)}
+    </div>
+  )
+  return <>{row(top, '-top-2.5 sm:-top-3')}{row(seats - top, '-bottom-2.5 sm:-bottom-3')}</>
+}
+
 function label(info: TableInfo) {
   const r = info.res
   if (info.status === 'occupied' && r) return `${first(r.name)} · till ${fmt12(toMin(r.time) + r.duration)}`
@@ -33,11 +62,14 @@ interface Props {
   view: number
   now: number
   highlight: string[]
+  flash: string[]
   onView: (m: number) => void
   onPick: (id: string) => void
 }
 
-export function FloorPlan({ tables, reservations, cleaning, date, view, now, highlight, onView, onPick }: Props) {
+export function FloorPlan({ tables, reservations, cleaning, date, view, now, highlight, flash, onView, onPick }: Props) {
+  const [entered, setEntered] = useState(false)
+  useEffect(() => { const id = setTimeout(() => setEntered(true), 1200); return () => clearTimeout(id) }, [])
   const infos = Object.fromEntries(
     tables.map((t) => [t.id, tableInfo(t.id, date, view, now, reservations, cleaning)]),
   )
@@ -64,7 +96,12 @@ export function FloorPlan({ tables, reservations, cleaning, date, view, now, hig
       </div>
 
       <div
-        className="relative w-full overflow-hidden rounded-xl border"
+        className="plan relative w-full overflow-hidden rounded-xl border"
+        onPointerMove={(e) => {
+          const b = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.style.setProperty('--mx', `${e.clientX - b.left}px`)
+          e.currentTarget.style.setProperty('--my', `${e.clientY - b.top}px`)
+        }}
         style={{
           aspectRatio: '100 / 62',
           backgroundColor: '#fbf8f1',
@@ -79,21 +116,26 @@ export function FloorPlan({ tables, reservations, cleaning, date, view, now, hig
           Entrance
         </span>
 
-        {tables.map((t) => {
+        <div className="spotlight pointer-events-none absolute inset-0" aria-hidden />
+
+        {tables.map((t, i) => {
           const info = infos[t.id]
           const hl = highlight.includes(t.id)
+          const fl = flash.includes(t.id)
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => onPick(t.id)}
               aria-label={`Table ${t.id}, ${t.seats} seats, ${info.status}`}
-              className={`absolute flex flex-col items-center justify-center gap-0.5 border-2 p-1 text-center leading-tight shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 ${STYLE[info.status]} ${t.shape === 'round' ? 'rounded-full' : 'rounded-xl'} ${hl ? 'z-10 animate-pulse ring-4 ring-primary' : ''}`}
+              className={`absolute flex flex-col items-center justify-center gap-0.5 border-2 p-1 text-center leading-tight shadow-sm transition-all duration-200 hover:-translate-y-1 hover:scale-[1.04] hover:shadow-lg active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 ${STYLE[info.status]} ${t.shape === 'round' ? 'rounded-full' : 'rounded-xl'} ${hl ? 'z-10 anim-breathe ring-4 ring-primary' : fl ? 'z-10 anim-flash' : entered ? '' : 'anim-pop'}`}
               style={{
+                animationDelay: entered ? undefined : `${i * 45}ms`,
                 left: `${t.x}%`, top: `${(t.y / 62) * 100}%`,
                 width: `${t.w}%`, height: `${(t.h / 62) * 100}%`,
               }}
             >
+              <Chairs seats={t.seats} shape={t.shape} />
               <span className="text-sm font-semibold">{t.id}</span>
               <span className="flex items-center gap-0.5 text-[11px] opacity-80">
                 <Users className="size-3" aria-hidden /> {t.seats}

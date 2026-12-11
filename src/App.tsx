@@ -16,6 +16,7 @@ export default function App() {
   const [view, setView] = useState(nowMin)
   const [picked, setPicked] = useState<string | null>(null)
   const [highlight, setHighlight] = useState<string[]>([])
+  const [flash, setFlash] = useState<string[]>([])
   const date = todayStr()
 
   useEffect(() => {
@@ -23,6 +24,10 @@ export default function App() {
     return () => clearInterval(id)
   }, [])
 
+  const onBooked = useCallback((ids: string[]) => {
+    setFlash(ids)
+    setTimeout(() => setFlash([]), 2600)
+  }, [])
   const onSuggest = useCallback((ids: string[]) => setHighlight(ids), [])
   const table = state.tables.find((t) => t.id === picked) ?? null
   const info = table ? tableInfo(table.id, date, now, now, state.reservations, state.cleaning) : null
@@ -51,21 +56,21 @@ export default function App() {
         <div className="grid items-start gap-4 lg:grid-cols-[1.45fr_1fr]">
           <FloorPlan
             tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
-            date={date} view={view} now={now} highlight={highlight}
+            date={date} view={view} now={now} highlight={highlight} flash={flash}
             onView={setView} onPick={setPicked}
           />
-          <section className="rounded-2xl border bg-card p-4 shadow-sm">
+          <section className="anim-rise rounded-2xl border bg-card p-4 shadow-sm" style={{ animationDelay: '200ms' }}>
             <Tabs defaultValue="book">
               <TabsList className="mb-4 w-full">
                 <TabsTrigger value="book">Book</TabsTrigger>
                 <TabsTrigger value="waitlist">Waitlist</TabsTrigger>
                 <TabsTrigger value="today">Today</TabsTrigger>
               </TabsList>
-              <TabsContent value="book">
-                <BookingForm state={state} now={now} actions={actions} onSuggest={onSuggest} onTime={setView} />
+              <TabsContent value="book" className="tab-in">
+                <BookingForm state={state} now={now} actions={actions} onSuggest={onSuggest} onTime={setView} onBooked={onBooked} />
               </TabsContent>
-              <TabsContent value="waitlist"><Waitlist state={state} now={now} actions={actions} /></TabsContent>
-              <TabsContent value="today"><TodayList reservations={state.reservations} now={now} actions={actions} /></TabsContent>
+              <TabsContent value="waitlist" className="tab-in"><Waitlist state={state} now={now} actions={actions} /></TabsContent>
+              <TabsContent value="today" className="tab-in"><TodayList reservations={state.reservations} now={now} actions={actions} /></TabsContent>
             </Tabs>
           </section>
         </div>
