@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BookingForm } from '@/components/BookingForm'
+import { BusyChart } from '@/components/BusyChart'
 import { Room3D } from '@/components/Room3D'
 import { StatTiles } from '@/components/StatTiles'
 import { TableDialog } from '@/components/TableDialog'
@@ -10,7 +11,7 @@ import { Timeline, type Preview } from '@/components/Timeline'
 import { TodayList } from '@/components/TodayList'
 import { Waitlist } from '@/components/Waitlist'
 import { useStore } from '@/lib/store'
-import { fmt12, nowMin, tableInfo, todayStr } from '@/lib/booking'
+import { fmt12, nowMin, tableInfo, todayStr, toMin } from '@/lib/booking'
 
 export default function App() {
   const { state, actions } = useStore()
@@ -28,6 +29,19 @@ export default function App() {
     const id = setInterval(() => setNow(nowMin()), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  // Tell the host when a guest books from the guest page (it may be open in another tab).
+  const seen = useRef(new Set(state.reservations.map((r) => r.id)))
+  useEffect(() => {
+    for (const r of state.reservations) {
+      if (seen.current.has(r.id)) continue
+      seen.current.add(r.id)
+      if (r.source === 'online')
+        toast(`New online booking: ${r.name}, ${r.partySize} guests at ${fmt12(toMin(r.time))}`, {
+          description: `Table ${r.tableIds.join(' + ')}`,
+        })
+    }
+  }, [state.reservations])
 
   const onBooked = useCallback((ids: string[]) => {
     setFlash(ids)
@@ -59,12 +73,20 @@ export default function App() {
             <span className="rounded-full bg-primary/15 px-3 py-1 font-medium text-primary">Dinner service</span>
             <span className="w-20 text-right font-medium tabular-nums">{fmt12(now)}</span>
           </div>
-          <button
-            type="button" onClick={() => { actions.reset(); setView(nowMin()) }}
-            className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            Reset demo data
-          </button>
+          <div className="flex items-center gap-2">
+            <a
+              href="#/book" target="_blank" rel="noreferrer"
+              className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Guest booking page
+            </a>
+            <button
+              type="button" onClick={() => { actions.reset(); setView(nowMin()) }}
+              className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Reset demo data
+            </button>
+          </div>
         </div>
       </header>
 
@@ -87,6 +109,7 @@ export default function App() {
               tables={state.tables} reservations={state.reservations} date={date}
               now={now} view={view} preview={preview} onView={setView} onPick={setSelected}
             />
+            <BusyChart tables={state.tables} reservations={state.reservations} date={date} now={now} />
           </div>
 
           <section id="book-panel" className="anim-rise order-2 rounded-2xl border bg-card p-4 shadow-sm xl:order-3" style={{ animationDelay: '200ms' }}>

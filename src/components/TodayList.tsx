@@ -40,6 +40,7 @@ export function TodayList({ reservations, now, actions, onSelect }: Props) {
               <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {r.partySize} guests · {r.tableIds.join('+')}
                 <Badge className={TONE[r.status]}>{late ? 'late' : r.status}</Badge>
+                {r.source === 'online' && <Badge className="bg-primary/15 text-primary">online</Badge>}
               </p>
             </div>
             {r.status === 'booked' && (

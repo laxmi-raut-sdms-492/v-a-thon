@@ -24,6 +24,13 @@ export const todayStr = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+/** Date string for today plus `offset` days. */
+export const dateStr = (offset = 0) => {
+  const d = new Date()
+  d.setDate(d.getDate() + offset)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 /** Current time in minutes, kept inside opening hours so the demo always looks alive. */
 export const nowMin = () => {
   const d = new Date()
@@ -266,4 +273,49 @@ export function planMakeRoom(
     if (!best || moves.length < best.moves.length) best = { target, moves }
   }
   return best
+}
+
+
+// ---------------------------------------------------------------------------
+// Busy times: how full the floor is in each half-hour slot of a day.
+// ---------------------------------------------------------------------------
+
+export const RUSH = 80 // percent full that counts as a rush
+
+export interface BusySlot {
+  time: string
+  min: number
+  pct: number // seats at tables in use, as % of all seats
+  guests: number
+  tables: number
+}
+
+export function busyByHour(date: string, tables: Table[], res: Reservation[]): BusySlot[] {
+  const total = tables.reduce((n, t) => n + t.seats, 0) || 1
+  const seatsOf = new Map(tables.map((t) => [t.id, t.seats]))
+  const counted = res.filter(
+    (r) => r.date === date && (r.status === 'booked' || r.status === 'seated' || r.status === 'completed'),
+  )
+  const out: BusySlot[] = []
+  for (let m = OPEN; m < CLOSE; m += SLOT) {
+    const here = counted.filter((r) => startOf(r) <= m && m < endOf(r))
+    const seats = here.reduce((n, r) => n + r.tableIds.reduce((k, id) => k + (seatsOf.get(id) ?? 0), 0), 0)
+    out.push({
+      time: fmt(m),
+      min: m,
+      pct: Math.min(100, Math.round((seats / total) * 100)),
+      guests: here.reduce((n, r) => n + r.partySize, 0),
+      tables: here.reduce((n, r) => n + r.tableIds.length, 0),
+    })
+  }
+  return out
+}
+
+/** The busiest slot of the day, and the quietest one still ahead of us. */
+export function busyHighlights(slots: BusySlot[], now: number) {
+  const peak = slots.reduce<BusySlot | null>((b, s) => (!b || s.pct > b.pct ? s : b), null)
+  const quiet = slots
+    .filter((s) => s.min >= now)
+    .reduce<BusySlot | null>((b, s) => (!b || s.pct < b.pct ? s : b), null)
+  return { peak, quiet }
 }

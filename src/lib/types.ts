@@ -4,7 +4,8 @@ export type TableStatus = 'free' | 'reserved' | 'occupied' | 'cleaning'
 export interface Table {
   id: string
   seats: number
-  /** position on a 100 x 62 floor grid */
+  zone: string
+  /** box on the room picture, in percent of its width and height */
   x: number
   y: number
   w: number
@@ -22,7 +23,7 @@ export interface Reservation {
   duration: number // minutes
   tableIds: string[]
   status: ResStatus
-  source: 'booking' | 'walk-in'
+  source: 'booking' | 'walk-in' | 'online'
 }
 
 export interface WaitEntry {

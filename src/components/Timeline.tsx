@@ -10,7 +10,7 @@ export interface Preview {
   moves: Move[]
 }
 
-const ROW = 28
+const ROW = 22
 const SPAN = CLOSE - OPEN
 const pct = (m: number) => `${((m - OPEN) / SPAN) * 100}%`
 const TONE: Record<string, string> = {
@@ -97,9 +97,9 @@ export function Timeline({ tables, reservations, date, now, view, preview, onVie
                   key={`${r.id}-${tid}`} type="button"
                   onClick={(e) => { e.stopPropagation(); onPick(tid) }}
                   title={`${r.name} · party of ${r.partySize} · ${fmt12(toMin(r.time))} · ${tid}${proposed ? ' (would move here)' : ''}`}
-                  className={`absolute truncate rounded-md border px-1.5 text-left text-[11px] font-medium leading-5 transition-all duration-500 ease-out hover:z-20 hover:brightness-125 ${TONE[r.status]} ${proposed ? 'z-10 border-dashed border-primary ring-1 ring-primary' : ''}`}
+                  className={`absolute truncate rounded-md border px-1.5 text-left text-[10px] font-medium leading-4 transition-all duration-500 ease-out hover:z-20 hover:brightness-125 ${TONE[r.status]} ${proposed ? 'z-10 border-dashed border-primary ring-1 ring-primary' : ''}`}
                   style={{
-                    top: (rowOf.get(tid) ?? 0) * ROW + 3, height: ROW - 6,
+                    top: (rowOf.get(tid) ?? 0) * ROW + 2, height: ROW - 4,
                     left: pct(toMin(r.time)), width: `${(r.duration / SPAN) * 100}%`,
                   }}
                 >
@@ -110,9 +110,9 @@ export function Timeline({ tables, reservations, date, now, view, preview, onVie
               {preview?.ids.map((tid) => (
                 <div
                   key={`ghost-${tid}`}
-                  className="pointer-events-none absolute z-10 animate-pulse truncate rounded-md border border-dashed border-primary bg-primary/25 px-1.5 text-[11px] font-semibold leading-5 text-primary"
+                  className="pointer-events-none absolute z-10 animate-pulse truncate rounded-md border border-dashed border-primary bg-primary/25 px-1.5 text-[10px] font-semibold leading-4 text-primary"
                   style={{
-                    top: (rowOf.get(tid) ?? 0) * ROW + 3, height: ROW - 6,
+                    top: (rowOf.get(tid) ?? 0) * ROW + 2, height: ROW - 4,
                     left: pct(preview.start), width: `${(preview.dur / SPAN) * 100}%`,
                   }}
                 >

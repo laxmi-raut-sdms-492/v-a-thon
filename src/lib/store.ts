@@ -4,7 +4,7 @@ import { durationFor, fmt, suggest, tableFree, todayStr, toMin } from './booking
 import type { RoomPlan } from './booking'
 import { makeSeed } from './seed'
 
-const KEY = 'mezban-v1'
+const KEY = 'mezban-v2'
 const uid = () => crypto.randomUUID()
 
 export type Result = { ok: true } | { ok: false; error: string }
@@ -27,6 +27,20 @@ export function useStore() {
     localStorage.setItem(KEY, JSON.stringify(state))
   }, [state])
 
+  // Another tab (for example the guest booking page) changed the data: follow it live.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY || !e.newValue) return
+      try {
+        setState(JSON.parse(e.newValue) as AppState)
+      } catch {
+        /* ignore corrupt data */
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const patchRes = (id: string, patch: Partial<Reservation>) =>
     setState((s) => ({
       ...s,
@@ -36,6 +50,7 @@ export function useStore() {
   const actions = {
     addReservation(input: {
       name: string; phone: string; partySize: number; date: string; time: string; tableIds: string[]
+      source?: Reservation['source']
     }): Result {
       const dur = durationFor(input.partySize)
       const start = toMin(input.time)
