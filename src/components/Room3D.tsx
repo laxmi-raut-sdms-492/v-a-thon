@@ -122,6 +122,8 @@ interface Props {
   /** Guest mode: shows only availability, never other guests' details. */
   guest?: {
     isAvailable: (t: Table) => boolean
+    /** tables big enough for the party; others are not drawn */
+    fits: (t: Table) => boolean
     whenLabel: string
     chosen: string[] | null
     onChoose: (id: string) => void
@@ -137,6 +139,14 @@ export function Room3D({
   const stage = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(520)
   const [hover, setHover] = useState<string | null>(null)
+  // guests start at the front door and glide into the room
+  const [walked, setWalked] = useState(!guest)
+  useEffect(() => {
+    if (walked) return
+    const id = setTimeout(() => setWalked(true), 500)
+    return () => clearTimeout(id)
+  }, [walked])
+  const shown = guest ? tables.filter(guest.fits) : tables
 
   useEffect(() => {
     const el = stage.current
@@ -156,13 +166,15 @@ export function Room3D({
         : tableInfo(t.id, date, view, now, reservations, cleaning),
     ]),
   ) as Record<string, TableInfo>
-  const counts = legend.map((s) => tables.filter((t) => infos[t.id].status === s).length)
+  const counts = legend.map((s) => shown.filter((t) => infos[t.id].status === s).length)
   const sel = tables.find((t) => t.id === selected) ?? null
   const selInfo = sel ? infos[sel.id] : null
 
-  const zoom = sel ? 2.3 : 1
-  const tx = sel ? ((50 - (sel.x + sel.w / 2)) / 100) * size : 0
-  const ty = sel ? ((50 - (sel.y + sel.h / 2)) / 100) * size : 0
+  const door = !walked
+  const zoom = door ? 2.6 : sel ? 2.3 : 1
+  const tx = door ? -0.02 * size : sel ? ((50 - (sel.x + sel.w / 2)) / 100) * size : 0
+  const ty = door ? -0.4 * size : sel ? ((50 - (sel.y + sel.h / 2)) / 100) * size : 0
+  const tilt = door ? ' translateZ(0) rotateX(26deg)' : ''
 
   const look = (e: React.PointerEvent<HTMLDivElement>) => {
     const b = e.currentTarget.getBoundingClientRect()
@@ -203,7 +215,7 @@ export function Room3D({
         onPointerMove={look}
         onPointerLeave={reset}
         onClick={() => onSelect(null)}
-        className="relative h-[440px] overflow-hidden rounded-xl border sm:h-[560px]"
+        className={`relative overflow-hidden rounded-xl border ${guest ? 'h-[480px] sm:h-[640px]' : 'h-[440px] sm:h-[560px]'}`}
         style={
           {
             perspective: '1700px',
@@ -217,8 +229,8 @@ export function Room3D({
           style={{
             position: 'absolute', left: sel ? '36%' : '50%', top: '50%', width: size, height: size,
             marginLeft: -size / 2, marginTop: -size / 2, transformStyle: 'preserve-3d',
-            transform: `rotateX(var(--rx)) rotateY(var(--ry)) scale(${zoom}) translate(${tx}px, ${ty}px)`,
-            transition: 'transform .9s cubic-bezier(.2,.8,.2,1), left .9s cubic-bezier(.2,.8,.2,1)',
+            transform: `rotateX(var(--rx)) rotateY(var(--ry))${tilt} scale(${zoom}) translate(${tx}px, ${ty}px)`,
+            transition: guest && walked && !sel && zoom === 1 ? 'transform 3s cubic-bezier(.3,.7,.2,1), left .9s' : 'transform .9s cubic-bezier(.2,.8,.2,1), left .9s cubic-bezier(.2,.8,.2,1)',
           }}
         >
           <img
@@ -227,7 +239,7 @@ export function Room3D({
             className="absolute inset-0 h-full w-full select-none"
             style={{ filter: 'drop-shadow(0 38px 36px rgba(0,0,0,.7))' }}
           />
-          {tables.map((t, i) => (
+          {shown.map((t, i) => (
             <Marker
               key={t.id} t={t} info={infos[t.id]} index={i} zoom={zoom}
               selected={selected === t.id} hover={hover === t.id}
@@ -279,9 +291,16 @@ export function Room3D({
             </>
           )}
         </div>
-        {!sel && (
+        {guest && (
+          <p
+            className={`pointer-events-none absolute inset-x-0 top-6 text-center font-display text-3xl text-white/90 transition-opacity duration-[2500ms] ${door ? 'opacity-100' : 'opacity-0'}`}
+          >
+            Welcome to Mezban
+          </p>
+        )}
+        {!sel && walked && (
           <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs text-white/75 backdrop-blur">
-            Hover a table. Click to pick it.
+            {guest ? 'Tap a table to look closer.' : 'Hover a table. Click to pick it.'}
           </p>
         )}
       </div>

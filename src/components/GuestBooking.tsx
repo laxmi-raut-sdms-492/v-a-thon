@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Toaster } from '@/components/ui/sonner'
 import { Room3D } from '@/components/Room3D'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useStore } from '@/lib/store'
 import { dateStr, durationFor, fmt12, nowMin, slotsFor, suggest, tableFree, toMin } from '@/lib/booking'
 
@@ -33,6 +34,8 @@ export function GuestBooking() {
   const [touched, setTouched] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const [pick, setPick] = useState<string | null>(null)
+  const [asking, setAsking] = useState(true)
+  const [welcomed, setWelcomed] = useState(false)
   const [look, setLook] = useState<string | null>(null)
   const date = dateStr(offset)
 
@@ -98,6 +101,7 @@ export function GuestBooking() {
             selected={look} onSelect={setLook}
             guest={{
               isAvailable,
+              fits: (t) => welcomed && t.seats >= party,
               whenLabel: viewTime ? fmt12(viewMin) : 'now',
               chosen: pick ? [pick] : null,
               onChoose: (id) => { setPick(id); toast(`Table ${id} chosen. Pick a time and confirm.`) },
@@ -139,13 +143,9 @@ export function GuestBooking() {
               </div>
             </fieldset>
 
-            <div className="grid gap-1 text-sm font-medium">
-              Guests
-              <div className="flex items-center gap-3">
-                <Button type="button" variant="outline" size="icon" aria-label="Fewer guests" onClick={() => setParty((p) => Math.max(1, p - 1))}><Minus /></Button>
-                <span className="w-8 text-center text-lg tabular-nums" aria-live="polite">{party}</span>
-                <Button type="button" variant="outline" size="icon" aria-label="More guests" onClick={() => setParty((p) => Math.min(10, p + 1))}><Plus /></Button>
-              </div>
+            <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+              <span>Table for <b className="tabular-nums">{party}</b> {party === 1 ? 'guest' : 'guests'}</span>
+              <button type="button" className="text-primary underline" onClick={() => setAsking(true)}>Change</button>
             </div>
 
             <fieldset>
@@ -192,6 +192,21 @@ export function GuestBooking() {
         </p>
         </div>
       </div>
+      <Dialog open={asking} onOpenChange={(o) => { if (!o && welcomed) setAsking(false) }}>
+        <DialogContent showCloseButton={welcomed}>
+          <DialogHeader>
+            <DialogTitle className="font-display text-3xl">How many guests?</DialogTitle>
+            <DialogDescription>We will show only the tables that fit your group.</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-center gap-5 py-4">
+            <Button type="button" variant="outline" size="icon-lg" aria-label="Fewer guests" onClick={() => setParty((p) => Math.max(1, p - 1))}><Minus /></Button>
+            <span className="w-14 text-center font-display text-6xl tabular-nums" aria-live="polite">{party}</span>
+            <Button type="button" variant="outline" size="icon-lg" aria-label="More guests" onClick={() => setParty((p) => Math.min(10, p + 1))}><Plus /></Button>
+          </div>
+          <Button size="lg" onClick={() => { setWelcomed(true); setAsking(false) }}>Show me tables</Button>
+          <p className="text-center text-xs text-muted-foreground">Parties of 11 or more? Please call the restaurant.</p>
+        </DialogContent>
+      </Dialog>
       <Toaster theme="dark" position="bottom-center" />
     </div>
   )
