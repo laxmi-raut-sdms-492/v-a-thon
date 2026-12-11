@@ -132,22 +132,6 @@ export function slotsFor(
   return out
 }
 
-/** Minutes until a table for this party could be seated, scanning forward from now. */
-export function estimateWait(
-  party: number,
-  now: number,
-  tables: Table[],
-  combos: string[][],
-  res: Reservation[],
-  dur = durationFor(party),
-) {
-  const date = todayStr()
-  for (let t = now; t <= now + 240; t += 5) {
-    if (suggest(party, date, fmt(t), tables, combos, res, now, dur)) return t - now
-  }
-  return null
-}
-
 // ---------------------------------------------------------------------------
 // Fair queue: parties are served in the order they joined.
 // ---------------------------------------------------------------------------

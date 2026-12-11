@@ -158,6 +158,7 @@ export function Room3D({
     const id = setTimeout(() => setWalked(true), 500)
     return () => clearTimeout(id)
   }, [walked])
+  const isGuest = !!guest
   const shown = guest ? tables.filter(guest.fits) : tables
 
   // Guest view: pinch, wheel and drag to look closer. Markers live inside the same transform,
@@ -204,21 +205,18 @@ export function Room3D({
     ptrs.current.delete(e.pointerId)
     if (ptrs.current.size < 2) pinch.current = null
   }
-  useEffect(() => {
-    if (selected) setPan({ x: 0, y: 0, k: 1 })
-  }, [selected])
 
   useEffect(() => {
     const el = stage.current
     if (!el) return
-    const fit = () => setSize(guest
+    const fit = () => setSize(isGuest
       ? Math.max(240, Math.min(el.clientWidth / 1.13, el.clientHeight * 0.91)) // the tilt widens the near edge about 11%
       : Math.max(260, Math.min(el.clientWidth * 1.1, el.clientHeight * 1.14)))
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [isGuest])
 
   const infos = Object.fromEntries(
     tables.map((t) => [
@@ -233,6 +231,7 @@ export function Room3D({
   const selInfo = sel ? infos[sel.id] : null
 
   const door = !walked
+  const view2d = sel ? { x: 0, y: 0, k: 1 } : pan
   const zoom = door ? 2.6 : sel ? 2.3 : 1
   const tx = door ? -0.02 * size : sel ? ((50 - (sel.x + sel.w / 2)) / 100) * size : 0
   const ty = door ? -0.4 * size : sel ? ((50 - (sel.y + sel.h / 2)) / 100) * size : 0
@@ -266,18 +265,18 @@ export function Room3D({
           </p>
         </div>
         <div className={`flex flex-wrap items-center gap-3 ${guest ? 'pointer-events-auto rounded-xl bg-black/50 px-3 py-2 backdrop-blur' : ''}`}>
-        <div className="flex items-center gap-1" role="group" aria-label="Rotate the floor plan">
-          <Button type="button" variant="outline" size="sm" aria-label="Rotate left" onClick={() => turn(-90)}><RotateCcw /> Rotate</Button>
-          <Button type="button" variant="outline" size="icon-sm" aria-label="Rotate right" onClick={() => turn(90)}><RotateCw /></Button>
-        </div>
-        <ul className="flex flex-wrap gap-3 text-sm">
-          {legend.map((s, i) => (
-            <li key={s} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full" style={{ background: GLOW[s], boxShadow: `0 0 8px ${GLOW[s]}` }} />
-              {labels[s]} <span className="text-muted-foreground">{counts[i]}</span>
-            </li>
-          ))}
-        </ul>
+          <div className="flex items-center gap-1" role="group" aria-label="Rotate the floor plan">
+            <Button type="button" variant="outline" size="sm" aria-label="Rotate left" onClick={() => turn(-90)}><RotateCcw /> Rotate</Button>
+            <Button type="button" variant="outline" size="icon-sm" aria-label="Rotate right" onClick={() => turn(90)}><RotateCw /></Button>
+          </div>
+          <ul className="flex flex-wrap gap-3 text-sm">
+            {legend.map((s, i) => (
+              <li key={s} className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full" style={{ background: GLOW[s], boxShadow: `0 0 8px ${GLOW[s]}` }} />
+                {labels[s]} <span className="text-muted-foreground">{counts[i]}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
@@ -305,7 +304,7 @@ export function Room3D({
           style={{
             position: 'absolute', left: sel ? '36%' : '50%', top: '50%', width: size, height: size,
             marginLeft: -size / 2, marginTop: -size / 2, transformStyle: 'preserve-3d',
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${pan.k}) rotateX(var(--rx)) rotateY(var(--ry))${tilt} rotateZ(${angle}deg) scale(${zoom}) translate(${tx}px, ${ty}px)`,
+            transform: `translate(${view2d.x}px, ${view2d.y}px) scale(${view2d.k}) rotateX(var(--rx)) rotateY(var(--ry))${tilt} rotateZ(${angle}deg) scale(${zoom}) translate(${tx}px, ${ty}px)`,
             transition: guest && walked && !sel && zoom === 1 ? 'transform 3s cubic-bezier(.3,.7,.2,1), left .9s' : 'transform .9s cubic-bezier(.2,.8,.2,1), left .9s cubic-bezier(.2,.8,.2,1)',
           }}
         >
@@ -371,7 +370,7 @@ export function Room3D({
           <div className="absolute bottom-3 left-3 z-20 flex flex-col gap-1" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
             <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" onClick={() => zoomBy(1.4)}><Plus /></Button>
             <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.4)}><Minus /></Button>
-            {pan.k > 1 && <Button type="button" variant="outline" size="icon-sm" aria-label="Reset view" onClick={() => setPan({ x: 0, y: 0, k: 1 })}><Maximize2 /></Button>}
+            {view2d.k > 1 && <Button type="button" variant="outline" size="icon-sm" aria-label="Reset view" onClick={() => setPan({ x: 0, y: 0, k: 1 })}><Maximize2 /></Button>}
           </div>
         )}
         {guest && (

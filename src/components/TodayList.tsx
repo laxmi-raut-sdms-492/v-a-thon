@@ -48,7 +48,8 @@ export function TodayList({ reservations, now, actions, onSelect }: Props) {
                 {late && <Button size="sm" variant="destructive" onClick={() => { actions.noShow(r.id); toast('Marked no-show') }}>No-show</Button>}
                 <Button size="sm" onClick={() => {
                   const res = actions.seat(r.id, now)
-                  res.ok ? toast.success(`${r.name} seated`) : toast.error(res.error)
+                  if (res.ok) toast.success(`${r.name} seated`)
+                  else toast.error(res.error)
                 }}>Seat</Button>
               </div>
             )}

@@ -116,88 +116,88 @@ export function GuestBooking() {
         </div>
 
         <div className="grid content-start gap-4 border-t p-4 lg:overflow-y-auto lg:border-l lg:border-t-0">
-        {done ? (
-          <section className="anim-pop grid gap-4 rounded-2xl border bg-card p-6 text-center shadow-sm" aria-live="polite">
-            <CalendarCheck className="mx-auto size-10 text-primary" aria-hidden />
-            <div>
-              <h2 className="text-xl font-semibold">You are booked, {done.name.split(' ')[0]}</h2>
-              <p className="mt-1 text-muted-foreground">We are holding your table.</p>
-            </div>
-            <dl className="grid gap-2 rounded-xl bg-muted p-4 text-left text-sm">
-              <div className="flex justify-between"><dt className="text-muted-foreground">Day</dt><dd className="font-medium">{longDate(done.date)}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Time</dt><dd className="font-medium tabular-nums">{fmt12(toMin(done.time))}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Guests</dt><dd className="font-medium">{done.party}</dd></div>
-              <div className="flex justify-between"><dt className="text-muted-foreground">Table</dt><dd className="font-medium">{done.table}</dd></div>
-            </dl>
-            <p className="text-xs text-muted-foreground">Please arrive within 15 minutes of your time, or the table may be given away.</p>
-            <Button variant="outline" onClick={again}>Book another table</Button>
-          </section>
-        ) : (
-          <form onSubmit={submit} noValidate className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm">
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Day</legend>
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: DAYS }, (_, i) => (
-                  <button
-                    key={i} type="button" aria-pressed={offset === i} onClick={() => setOffset(i)}
-                    className={`rounded-lg border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      offset === i ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
-                  >
-                    {dayLabel(i)}
-                  </button>
-                ))}
+          {done ? (
+            <section className="anim-pop grid gap-4 rounded-2xl border bg-card p-6 text-center shadow-sm" aria-live="polite">
+              <CalendarCheck className="mx-auto size-10 text-primary" aria-hidden />
+              <div>
+                <h2 className="text-xl font-semibold">You are booked, {done.name.split(' ')[0]}</h2>
+                <p className="mt-1 text-muted-foreground">We are holding your table.</p>
               </div>
-            </fieldset>
-
-            <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
-              <span>Table for <b className="tabular-nums">{party}</b> {party === 1 ? 'guest' : 'guests'}</span>
-              <button type="button" className="text-primary underline" onClick={() => setAsking(true)}>Change</button>
-            </div>
-
-            <StayPicker party={party} value={stay} onChange={setStay} />
-
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">
-                Time <span className="font-normal text-muted-foreground">· stay about {dur} min</span>
-              </legend>
-              {slots.length === 0 ? (
-                <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-                  No tables left for {party} {party === 1 ? 'guest' : 'guests'} on this day. Try another day or fewer guests.{offset === 0 && <> Or <a href="#/wait" className="text-primary underline">join today's queue</a>.</>}
-                </p>
-              ) : (
-                <div className="grid grid-cols-4 gap-2">
-                  {slots.map((s) => (
+              <dl className="grid gap-2 rounded-xl bg-muted p-4 text-left text-sm">
+                <div className="flex justify-between"><dt className="text-muted-foreground">Day</dt><dd className="font-medium">{longDate(done.date)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Time</dt><dd className="font-medium tabular-nums">{fmt12(toMin(done.time))}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Guests</dt><dd className="font-medium">{done.party}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Table</dt><dd className="font-medium">{done.table}</dd></div>
+              </dl>
+              <p className="text-xs text-muted-foreground">Please arrive within 15 minutes of your time, or the table may be given away.</p>
+              <Button variant="outline" onClick={again}>Book another table</Button>
+            </section>
+          ) : (
+            <form onSubmit={submit} noValidate className="grid gap-5 rounded-2xl border bg-card p-5 shadow-sm">
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Day</legend>
+                <div className="flex flex-wrap gap-2">
+                  {Array.from({ length: DAYS }, (_, i) => (
                     <button
-                      key={s.time} type="button" aria-pressed={time === s.time} onClick={() => setTime(s.time)}
-                      className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-xs tabular-nums transition-all duration-150 active:scale-90 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                        time === s.time ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                      key={i} type="button" aria-pressed={offset === i} onClick={() => setOffset(i)}
+                      className={`rounded-lg border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        offset === i ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
                     >
-                      {fmt12(toMin(s.time))}
+                      {dayLabel(i)}
                     </button>
                   ))}
                 </div>
-              )}
-            </fieldset>
+              </fieldset>
 
-            <label className="grid gap-1 text-sm font-medium">
-              Your name
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ananya Iyer" autoComplete="name" aria-invalid={!!nameErr} />
-              {nameErr && <span className="text-xs text-destructive">{nameErr}</span>}
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Phone
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98860 23019" inputMode="tel" autoComplete="tel" aria-invalid={!!phoneErr} />
-              {phoneErr && <span className="text-xs text-destructive">{phoneErr}</span>}
-            </label>
+              <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+                <span>Table for <b className="tabular-nums">{party}</b> {party === 1 ? 'guest' : 'guests'}</span>
+                <button type="button" className="text-primary underline" onClick={() => setAsking(true)}>Change</button>
+              </div>
 
-            {pick && <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">Your pick: Table {pick}. <button type="button" className="underline" onClick={() => setPick(null)}>Let us choose</button></p>}
-            <Button type="submit" size="lg" disabled={slots.length === 0}>Confirm booking</Button>
-          </form>
-        )}
+              <StayPicker party={party} value={stay} onChange={setStay} />
 
-        <p className="text-center text-xs text-muted-foreground">
-          Parties of 11 or more? Please call the restaurant.
-        </p>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">
+                  Time <span className="font-normal text-muted-foreground">· stay about {dur} min</span>
+                </legend>
+                {slots.length === 0 ? (
+                  <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+                    No tables left for {party} {party === 1 ? 'guest' : 'guests'} on this day. Try another day or fewer guests.{offset === 0 && <> Or <a href="#/wait" className="text-primary underline">join today's queue</a>.</>}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2">
+                    {slots.map((s) => (
+                      <button
+                        key={s.time} type="button" aria-pressed={time === s.time} onClick={() => setTime(s.time)}
+                        className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-xs tabular-nums transition-all duration-150 active:scale-90 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                          time === s.time ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                      >
+                        {fmt12(toMin(s.time))}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+
+              <label className="grid gap-1 text-sm font-medium">
+                Your name
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ananya Iyer" autoComplete="name" aria-invalid={!!nameErr} />
+                {nameErr && <span className="text-xs text-destructive">{nameErr}</span>}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Phone
+                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98860 23019" inputMode="tel" autoComplete="tel" aria-invalid={!!phoneErr} />
+                {phoneErr && <span className="text-xs text-destructive">{phoneErr}</span>}
+              </label>
+
+              {pick && <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">Your pick: Table {pick}. <button type="button" className="underline" onClick={() => setPick(null)}>Let us choose</button></p>}
+              <Button type="submit" size="lg" disabled={slots.length === 0}>Confirm booking</Button>
+            </form>
+          )}
+
+          <p className="text-center text-xs text-muted-foreground">
+            Parties of 11 or more? Please call the restaurant.
+          </p>
         </div>
       </div>
       <Dialog open={asking} onOpenChange={(o) => { if (!o && welcomed) setAsking(false) }}>

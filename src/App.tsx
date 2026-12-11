@@ -23,6 +23,7 @@ export default function App() {
   const [tab, setTab] = useState('book')
   const [preview, setPreview] = useState<Preview | null>(null)
   const [flash, setFlash] = useState<string[]>([])
+  const [dateLabel] = useState(() => new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }))
   const date = todayStr()
 
   useEffect(() => {
@@ -67,7 +68,6 @@ export default function App() {
 
   const table = state.tables.find((t) => t.id === managing) ?? null
   const info = table ? tableInfo(table.id, date, now, now, state.reservations, state.cleaning) : null
-  const dateLabel = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
     <div className="min-h-screen">
