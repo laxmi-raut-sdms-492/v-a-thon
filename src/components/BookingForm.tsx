@@ -5,18 +5,21 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Actions } from '@/lib/store'
 import type { AppState } from '@/lib/types'
+import type { Preview } from '@/components/Timeline'
 import { durationFor, fmt12, planMakeRoom, slotsFor, suggest, todayStr, toMin } from '@/lib/booking'
 
 interface Props {
   state: AppState
   now: number
   actions: Actions
-  onSuggest: (ids: string[]) => void
+  onPreview: (p: Preview | null) => void
   onTime: (min: number) => void
   onBooked: (ids: string[]) => void
+  pinned: string | null
+  onUnpin: () => void
 }
 
-export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }: Props) {
+export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, pinned, onUnpin }: Props) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [party, setParty] = useState(2)
@@ -24,20 +27,27 @@ export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }
   const [time, setTime] = useState('')
   const [touched, setTouched] = useState(false)
 
+  // A table picked in the room limits the search to that table only.
+  const scope = useMemo(
+    () => pinned
+      ? { tables: state.tables.filter((t) => t.id === pinned), combos: [] as string[][] }
+      : { tables: state.tables, combos: state.combos },
+    [pinned, state.tables, state.combos],
+  )
   const slots = useMemo(
-    () => slotsFor(party, date, state.tables, state.combos, state.reservations, now),
-    [party, date, state, now],
+    () => slotsFor(party, date, scope.tables, scope.combos, state.reservations, now),
+    [party, date, scope, state.reservations, now],
   )
   const sug = useMemo(
-    () => (time ? suggest(party, date, time, state.tables, state.combos, state.reservations, now) : null),
-    [party, date, time, state, now],
+    () => (time ? suggest(party, date, time, scope.tables, scope.combos, state.reservations, now) : null),
+    [party, date, time, scope, state.reservations, now],
   )
   const plan = useMemo(
     () =>
       time && !sug
-        ? planMakeRoom(party, date, time, state.tables, state.combos, state.reservations, now)
+        ? planMakeRoom(party, date, time, scope.tables, scope.combos, state.reservations, now)
         : null,
-    [party, date, time, sug, state, now],
+    [party, date, time, sug, scope, state.reservations, now],
   )
   const target = sug ?? plan?.target ?? null
   const noSlots = slots.every((s) => !s.ok && !s.room)
@@ -49,9 +59,13 @@ export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }
   }, [slots, time])
 
   useEffect(() => {
-    onSuggest(target && date === todayStr() ? target.tableIds : [])
-  }, [target, date, onSuggest])
-  useEffect(() => () => onSuggest([]), [onSuggest])
+    onPreview(
+      target && time && date === todayStr()
+        ? { ids: target.tableIds, start: toMin(time), dur: durationFor(party), moves: plan?.moves ?? [] }
+        : null,
+    )
+  }, [target, time, party, date, plan, onPreview])
+  useEffect(() => () => onPreview(null), [onPreview])
 
   const nameErr = touched && !name.trim() ? 'Enter a name' : ''
   const phoneErr = touched && phone.replace(/\D/g, '').length < 10 ? 'Enter a 10-digit phone number' : ''
@@ -73,10 +87,17 @@ export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }
     )
     onBooked([...target.tableIds, ...(plan?.moves.flatMap((m) => m.to) ?? [])])
     setName(''); setPhone(''); setTime(''); setTouched(false)
+    onUnpin()
   }
 
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
+      {pinned && (
+        <div className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-primary">
+          <span>Booking <b>Table {pinned}</b> only</span>
+          <button type="button" onClick={onUnpin} className="underline underline-offset-2 hover:text-foreground">Any table</button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <label className="grid gap-1 text-sm font-medium">
           Guest name
@@ -111,7 +132,7 @@ export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }
         </legend>
         {noSlots ? (
           <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-            No tables fit a party of {party} on this date. Try fewer guests or another day, or join the waitlist.
+            {pinned ? `Table ${pinned} is not free for a party of ${party} on this date. Try another table or day.` : `No tables fit a party of ${party} on this date. Try fewer guests or another day, or join the waitlist.`}
           </p>
         ) : (
           <div className="grid grid-cols-4 gap-2">
@@ -121,7 +142,7 @@ export function BookingForm({ state, now, actions, onSuggest, onTime, onBooked }
                 title={s.room ? 'Full, but I can make room' : undefined}
                 aria-pressed={time === s.time}
                 onClick={() => { setTime(s.time); if (date === todayStr()) onTime(toMin(s.time)) }}
-                className={`rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-all duration-150 active:scale-90 enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`whitespace-nowrap rounded-lg border px-1 py-1.5 text-xs tabular-nums transition-all duration-150 active:scale-90 enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   time === s.time ? 'border-primary bg-primary text-primary-foreground'
                   : s.ok ? 'hover:bg-muted'
                   : s.room ? 'border-dashed border-primary/60 text-primary hover:bg-primary/10'

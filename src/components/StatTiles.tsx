@@ -31,7 +31,7 @@ export function StatTiles({ state, now }: { state: AppState; now: number }) {
   return (
     <section aria-label="Today at a glance" className="grid grid-cols-2 gap-3 md:grid-cols-5">
       {tiles.map((t, i) => (
-        <div key={t.label} style={{ animationDelay: `${i * 70}ms` }} className="anim-rise transition-transform duration-200 hover:-translate-y-1 hover:shadow-md rounded-2xl border bg-card p-3 shadow-sm last:col-span-2 md:p-4 md:last:col-span-1">
+        <div key={t.label} style={{ animationDelay: `${i * 70}ms` }} className="anim-rise transition-transform duration-200 hover:-translate-y-1 hover:shadow-md rounded-2xl border bg-card p-3 shadow-sm last:col-span-2 md:last:col-span-1">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{t.label}</p>
           <p className="mt-0.5 text-2xl font-semibold md:text-3xl tabular-nums tracking-tight"><Num value={t.value} suffix={t.suffix} /></p>
           {t.bar !== undefined ? (

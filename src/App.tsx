@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { BookingForm } from '@/components/BookingForm'
-import { FloorPlan } from '@/components/FloorPlan'
+import { Room3D } from '@/components/Room3D'
 import { StatTiles } from '@/components/StatTiles'
 import { TableDialog } from '@/components/TableDialog'
+import { Timeline, type Preview } from '@/components/Timeline'
 import { TodayList } from '@/components/TodayList'
 import { Waitlist } from '@/components/Waitlist'
 import { useStore } from '@/lib/store'
-import { nowMin, tableInfo, todayStr } from '@/lib/booking'
+import { fmt12, nowMin, tableInfo, todayStr } from '@/lib/booking'
 
 export default function App() {
   const { state, actions } = useStore()
   const [now, setNow] = useState(nowMin)
   const [view, setView] = useState(nowMin)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [highlight, setHighlight] = useState<string[]>([])
+  const [selected, setSelected] = useState<string | null>(null)
+  const [managing, setManaging] = useState<string | null>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
+  const [tab, setTab] = useState('book')
+  const [preview, setPreview] = useState<Preview | null>(null)
   const [flash, setFlash] = useState<string[]>([])
   const date = todayStr()
 
@@ -28,56 +33,79 @@ export default function App() {
     setFlash(ids)
     setTimeout(() => setFlash([]), 2600)
   }, [])
-  const onSuggest = useCallback((ids: string[]) => setHighlight(ids), [])
-  const table = state.tables.find((t) => t.id === picked) ?? null
+  const onPreview = useCallback((p: Preview | null) => setPreview(p), [])
+  const onUnpin = useCallback(() => setPinned(null), [])
+  const reserve = (id: string) => {
+    setPinned(id)
+    setTab('book')
+    toast(`Booking Table ${id}. Pick a time.`)
+    document.getElementById('book-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
+  const table = state.tables.find((t) => t.id === managing) ?? null
   const info = table ? tableInfo(table.id, date, now, now, state.reservations, state.cleaning) : null
+  const dateLabel = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-card/70 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              Mezban<span className="text-[var(--clay)]">.</span>
-            </h1>
-            <p className="text-xs text-muted-foreground">Reservations and seating</p>
+      <header className="sticky top-0 z-30 border-b bg-card/80 backdrop-blur">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Mezban<span className="text-primary">.</span>
+            <span className="ml-2 hidden text-xs font-normal text-muted-foreground sm:inline">Reservations and seating</span>
+          </h1>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="rounded-full border px-3 py-1 text-muted-foreground">{dateLabel}</span>
+            <span className="rounded-full bg-primary/15 px-3 py-1 font-medium text-primary">Dinner service</span>
+            <span className="w-20 text-right font-medium tabular-nums">{fmt12(now)}</span>
           </div>
           <button
             type="button" onClick={() => { actions.reset(); setView(nowMin()) }}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+            className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             Reset demo data
           </button>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-5">
+      <main className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4">
         <StatTiles state={state} now={now} />
-        <div className="grid items-start gap-4 lg:grid-cols-[1.45fr_1fr]">
-          <FloorPlan
-            tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
-            date={date} view={view} now={now} highlight={highlight} flash={flash}
-            onView={setView} onPick={setPicked}
-          />
-          <section className="anim-rise rounded-2xl border bg-card p-4 shadow-sm" style={{ animationDelay: '200ms' }}>
-            <Tabs defaultValue="book">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)_340px]">
+          <aside className="anim-rise order-3 rounded-2xl border bg-card p-4 shadow-sm xl:order-1" style={{ animationDelay: '150ms' }}>
+            <h2 className="mb-3 text-lg font-semibold tracking-tight">Arrivals</h2>
+            <TodayList reservations={state.reservations} now={now} actions={actions} onSelect={setSelected} />
+          </aside>
+
+          <div className="order-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:order-2">
+            <Room3D
+              tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
+              date={date} view={view} now={now} glowing={preview?.ids ?? []} flash={flash}
+              selected={selected} onSelect={setSelected} onManage={setManaging} onReserve={reserve}
+              onView={setView}
+            />
+            <Timeline
+              tables={state.tables} reservations={state.reservations} date={date}
+              now={now} view={view} preview={preview} onView={setView} onPick={setSelected}
+            />
+          </div>
+
+          <section id="book-panel" className="anim-rise order-2 rounded-2xl border bg-card p-4 shadow-sm xl:order-3" style={{ animationDelay: '200ms' }}>
+            <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
               <TabsList className="mb-4 w-full">
                 <TabsTrigger value="book">Book</TabsTrigger>
                 <TabsTrigger value="waitlist">Waitlist</TabsTrigger>
-                <TabsTrigger value="today">Today</TabsTrigger>
               </TabsList>
               <TabsContent value="book" className="tab-in">
-                <BookingForm state={state} now={now} actions={actions} onSuggest={onSuggest} onTime={setView} onBooked={onBooked} />
+                <BookingForm state={state} now={now} actions={actions} onPreview={onPreview} onTime={setView} onBooked={onBooked} pinned={pinned} onUnpin={onUnpin} />
               </TabsContent>
               <TabsContent value="waitlist" className="tab-in"><Waitlist state={state} now={now} actions={actions} /></TabsContent>
-              <TabsContent value="today" className="tab-in"><TodayList reservations={state.reservations} now={now} actions={actions} /></TabsContent>
             </Tabs>
           </section>
         </div>
       </main>
 
-      <TableDialog table={table} info={info} now={now} actions={actions} onClose={() => setPicked(null)} />
-      <Toaster position="bottom-right" />
+      <TableDialog table={table} info={info} now={now} actions={actions} onClose={() => setManaging(null)} />
+      <Toaster theme="dark" position="bottom-right" />
     </div>
   )
 }

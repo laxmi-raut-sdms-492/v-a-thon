@@ -9,11 +9,11 @@ no-shows go unnoticed, and a "fully booked" answer is often wrong. The host need
 help deciding where each party should sit.
 
 ## Approach
-1. **One live floor plan.** 12 tables colour-coded free / reserved / occupied / cleaning. A time slider shows the floor at any time of the evening. Click a table to seat, clear, mark ready, no-show or cancel.
+1. **A 3D room you can look around.** The dining room is drawn in CSS 3D: move the mouse to look around, hover a table for a tooltip, click to zoom the camera to it. A side card shows seats, status and when it is free. "Reserve this table" locks the booking form to that table. Tables glow free / reserved / occupied / cleaning, and a time slider shows the room at any time of the evening.
 2. **Smart booking.** Pick party size, date and a time chip. The app suggests the best-fit table (smallest that fits, so big tables stay open), pushes adjacent tables together for big parties, and blocks clashes using dining time (60/90/120 min by party size) plus a 10-minute reset gap.
 3. **Make Room (the unique part).** When a time is "fully booked", the app searches for the fewest table swaps among not-yet-arrived bookings that free a table, shows them as "Rohan T6 → T8", and applies them with the new booking in one step. Guest times never change. Details: [docs/make-room.md](docs/make-room.md).
 4. **Walk-ins.** Waitlist with an estimated wait computed from real bookings. One-click seat when a table opens. Walk-ins only get a table that is free for their whole stay, not one booked in 40 minutes.
-5. **Today at a glance.** Covers, seat utilisation, arrivals, waitlist, no-shows.
+5. **Today at a glance.** Covers, seat utilisation, arrivals list, a table-by-time timeline where Make Room swaps glide between rows, waitlist, no-shows.
 
 Full reasoning: [docs/understanding.md](docs/understanding.md).
 
@@ -35,7 +35,7 @@ Use "Reset demo data" in the header to restore the sample evening.
 - `src/lib/booking.ts`: pure logic (best fit, clashes, wait estimate, table status, Make Room)
 - `src/lib/store.ts`: state, localStorage, all actions
 - `src/lib/seed.ts`: sample data
-- `src/components/`: FloorPlan, BookingForm, Waitlist, TodayList, TableDialog, StatTiles
+- `src/components/`: Room3D, Timeline, BookingForm, Waitlist, TodayList, TableDialog, StatTiles
 
 ## How AI was used
 Claude Code was used to plan the scope, write the logic and UI, and test it. I wrote the project rules

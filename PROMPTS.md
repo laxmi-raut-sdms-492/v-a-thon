@@ -15,3 +15,4 @@ Tool: Claude Code (Sonnet 5.5; no Fable). Problem given at event start: "Design 
 ## What AI got wrong / I corrected
 - Round tables rendered as ovals and a label overlapped a table; found from a screenshot and fixed.
 - Chose to keep Make Room depth-limited after reasoning about cost vs. benefit.
+| 8 | UI | Shared a restaurant-site reference (3D room with hotspots) and asked for the same feel with motion and pick-a-table | Dark warm theme, CSS 3D room (Room3D), pinned-table booking, timeline |
