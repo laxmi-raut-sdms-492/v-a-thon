@@ -54,8 +54,5 @@ learning real dining times from completed parties, drag-and-drop table moves.
 ## Folders
 
 - `frontend/` : the React app (host screen, guest 3D booking). Run: `cd frontend && npm install && npm run dev`.
-  It saves data in the browser, so it works on its own.
-- `backend/` : a small Node booking API that uses the same booking rules (no double booking, best fit, Make Room preview).
-  Run: `cd backend && npm install && npm run dev` (port 4000). Data goes to `backend/data/db.json`.
-  Endpoints: `GET /api/tables`, `GET /api/availability`, `GET/POST /api/reservations`, `PATCH /api/reservations/:id`, `POST /api/make-room`, `GET /api/busy`, `POST /api/reset`.
-  The app is not connected to it yet. That is the next step.
+  There is no backend. Data is saved in the browser (localStorage), with sample data built around the current time.
+- `docs/` : written reasoning (`understanding.md`, `make-room.md`).
