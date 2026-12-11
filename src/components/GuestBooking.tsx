@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { CalendarCheck, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { StayPicker } from '@/components/StayPicker'
 import { Toaster } from '@/components/ui/sonner'
 import { Room3D } from '@/components/Room3D'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -37,7 +38,9 @@ export function GuestBooking() {
   const [asking, setAsking] = useState(true)
   const [welcomed, setWelcomed] = useState(false)
   const [look, setLook] = useState<string | null>(null)
+  const [stay, setStay] = useState<number | undefined>(undefined)
   const date = dateStr(offset)
+  const dur = stay ?? durationFor(party)
 
   useEffect(() => {
     const id = setInterval(() => setNow(nowMin()), 30_000)
@@ -46,8 +49,8 @@ export function GuestBooking() {
 
   // Guests can only take a time that is free right now. Moving other bookings is a host decision.
   const slots = useMemo(
-    () => slotsFor(party, date, state.tables, state.combos, state.reservations, now).filter((s) => s.ok),
-    [party, date, state.tables, state.combos, state.reservations, now],
+    () => slotsFor(party, date, state.tables, state.combos, state.reservations, now, dur).filter((s) => s.ok),
+    [party, date, state.tables, state.combos, state.reservations, now, dur],
   )
   useEffect(() => {
     if (time && !slots.some((s) => s.time === time)) setTime('')
@@ -59,7 +62,7 @@ export function GuestBooking() {
   const viewTime = time || slots[0]?.time || ''
   const viewMin = viewTime ? toMin(viewTime) : now
   const isAvailable = (t: { id: string; seats: number }) =>
-    t.seats >= party && tableFree(t.id, date, viewMin, durationFor(party), state.reservations, { now })
+    t.seats >= party && tableFree(t.id, date, viewMin, dur, state.reservations, { now })
 
   const nameErr = touched && !name.trim() ? 'Enter your name' : ''
   const phoneErr = touched && phone.replace(/\D/g, '').length < 10 ? 'Enter a 10-digit phone number' : ''
@@ -69,14 +72,14 @@ export function GuestBooking() {
     setTouched(true)
     if (!time) return void toast.error('Pick a time')
     if (!name.trim() || phone.replace(/\D/g, '').length < 10) return
-    const auto = suggest(party, date, time, state.tables, state.combos, state.reservations, now)
+    const auto = suggest(party, date, time, state.tables, state.combos, state.reservations, now, dur)
     const chosen = pick && isAvailable({ id: pick, seats: state.tables.find((t) => t.id === pick)?.seats ?? 0 })
       ? { tableIds: [pick] }
       : null
     const sug = chosen ?? auto
     if (!sug) return void toast.error('Sorry, that time was just taken. Pick another.')
     const res = actions.addReservation({
-      name: name.trim(), phone, partySize: party, date, time, tableIds: sug.tableIds, source: 'online',
+      name: name.trim(), phone, partySize: party, date, time, tableIds: sug.tableIds, source: 'online', duration: dur,
     })
     if (!res.ok) return void toast.error(res.error)
     setDone({ name: name.trim(), date, time, party, table: sug.tableIds.join(' + ') })
@@ -87,14 +90,17 @@ export function GuestBooking() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-8">
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <header className="lg:col-span-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Mezban<span className="text-primary">.</span></h1>
-          <p className="text-sm text-muted-foreground">Book a table in a few taps. <a href="#/book" className="text-primary underline">Walk into the 3D restaurant</a></p>
-        </header>
-
-        <div className="min-w-0 lg:order-1">
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5">
+        <h1 className="text-xl font-semibold tracking-tight">Mezban<span className="text-primary">.</span></h1>
+        <p className="text-sm text-muted-foreground">
+          <span className="hidden sm:inline">Book a table in a few taps. </span>
+          <a href="#/book/3d" className="text-primary underline">Walk into the 3D restaurant</a>
+        </p>
+      </header>
+      {/* the restaurant takes everything below the header; the booking panel docks beside it */}
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[minmax(0,1fr)]">
+        <div className="h-[66dvh] min-h-[400px] min-w-0 lg:h-auto lg:min-h-0">
           <Room3D
             tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
             date={date} view={viewMin} now={now} glowing={pick ? [pick] : []} flash={[]}
@@ -109,7 +115,7 @@ export function GuestBooking() {
           />
         </div>
 
-        <div className="grid content-start gap-6 lg:order-2">
+        <div className="grid content-start gap-4 border-t p-4 lg:overflow-y-auto lg:border-l lg:border-t-0">
         {done ? (
           <section className="anim-pop grid gap-4 rounded-2xl border bg-card p-6 text-center shadow-sm" aria-live="polite">
             <CalendarCheck className="mx-auto size-10 text-primary" aria-hidden />
@@ -148,13 +154,15 @@ export function GuestBooking() {
               <button type="button" className="text-primary underline" onClick={() => setAsking(true)}>Change</button>
             </div>
 
+            <StayPicker party={party} value={stay} onChange={setStay} />
+
             <fieldset>
               <legend className="mb-2 text-sm font-medium">
-                Time <span className="font-normal text-muted-foreground">· stay about {durationFor(party)} min</span>
+                Time <span className="font-normal text-muted-foreground">· stay about {dur} min</span>
               </legend>
               {slots.length === 0 ? (
                 <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-                  No tables left for {party} {party === 1 ? 'guest' : 'guests'} on this day. Try another day or fewer guests.
+                  No tables left for {party} {party === 1 ? 'guest' : 'guests'} on this day. Try another day or fewer guests.{offset === 0 && <> Or <a href="#/wait" className="text-primary underline">join today's queue</a>.</>}
                 </p>
               ) : (
                 <div className="grid grid-cols-4 gap-2">

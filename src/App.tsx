@@ -43,6 +43,15 @@ export default function App() {
     }
   }, [state.reservations])
 
+  const seenWait = useRef(new Set(state.waitlist.map((w) => w.id)))
+  useEffect(() => {
+    for (const w of state.waitlist) {
+      if (seenWait.current.has(w.id)) continue
+      seenWait.current.add(w.id)
+      if (w.online) toast(`New in the queue: ${w.name}, ${w.partySize} guests`)
+    }
+  }, [state.waitlist])
+
   const onBooked = useCallback((ids: string[]) => {
     setFlash(ids)
     setTimeout(() => setFlash([]), 2600)
@@ -80,6 +89,12 @@ export default function App() {
             >
               Guest booking page
             </a>
+            <a
+              href="#/wait" target="_blank" rel="noreferrer"
+              className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Guest queue page
+            </a>
             <button
               type="button" onClick={() => { actions.reset(); setView(nowMin()) }}
               className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -91,6 +106,12 @@ export default function App() {
       </header>
 
       <main className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)] gap-4 px-4 py-4">
+        <Room3D
+          tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
+          date={date} view={view} now={now} glowing={preview?.ids ?? []} flash={flash}
+          selected={selected} onSelect={setSelected} onManage={setManaging} onReserve={reserve}
+          onView={setView}
+        />
         <StatTiles state={state} now={now} />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)_340px]">
           <aside className="anim-rise order-3 rounded-2xl border bg-card p-4 shadow-sm xl:order-1" style={{ animationDelay: '150ms' }}>
@@ -99,12 +120,6 @@ export default function App() {
           </aside>
 
           <div className="order-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:order-2">
-            <Room3D
-              tables={state.tables} reservations={state.reservations} cleaning={state.cleaning}
-              date={date} view={view} now={now} glowing={preview?.ids ?? []} flash={flash}
-              selected={selected} onSelect={setSelected} onManage={setManaging} onReserve={reserve}
-              onView={setView}
-            />
             <Timeline
               tables={state.tables} reservations={state.reservations} date={date}
               now={now} view={view} preview={preview} onView={setView} onPick={setSelected}

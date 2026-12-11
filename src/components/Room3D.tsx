@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Maximize2, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { Reservation, Table, TableInfo, TableStatus } from '@/lib/types'
 import { CLOSE, OPEN, fmt12, nowMin, tableInfo, toMin } from '@/lib/booking'
@@ -29,6 +30,8 @@ interface MProps {
   info: TableInfo
   index: number
   zoom: number
+  angle: number
+  guest?: boolean
   labels: Record<TableStatus, string>
   selected: boolean
   hover: boolean
@@ -38,7 +41,7 @@ interface MProps {
   onSelect: (id: string) => void
 }
 
-function Marker({ t, info, index, zoom, labels, selected, hover, glowing, flash, onHover, onSelect }: MProps) {
+function Marker({ t, info, index, zoom, angle, guest, labels, selected, hover, glowing, flash, onHover, onSelect }: MProps) {
   const color = GLOW[info.status]
   const active = selected || hover
   const taken = info.status !== 'free'
@@ -62,8 +65,8 @@ function Marker({ t, info, index, zoom, labels, selected, hover, glowing, flash,
         className={`absolute inset-0 cursor-pointer ${selected || glowing || flash ? 'anim-breathe' : 'anim-pop'}`}
         style={{
           borderRadius: t.shape === 'round' ? '50%' : '12px',
-          border: active || glowing ? `2px solid ${color}` : taken ? `1.5px solid ${color}99` : '1.5px solid transparent',
-          background: taken ? `${color}${info.status === 'reserved' ? '38' : '2e'}` : active || glowing ? `${color}22` : 'transparent',
+          border: active || glowing ? `2px solid ${color}` : taken ? `1.5px solid ${color}99` : guest ? `1.5px solid ${color}aa` : '1.5px solid transparent',
+          background: taken ? `${color}${info.status === 'reserved' ? '38' : '2e'}` : active || glowing ? `${color}22` : guest ? `${color}18` : 'transparent',
           boxShadow: active || glowing ? `0 0 22px ${color}bb` : 'none',
           animationDelay: selected || glowing || flash ? undefined : `${index * 40}ms`,
           transition: 'box-shadow .3s, background .3s, border-color .3s',
@@ -79,7 +82,7 @@ function Marker({ t, info, index, zoom, labels, selected, hover, glowing, flash,
       <div
         style={{
           position: 'absolute', left: '50%', top: '50%',
-          transform: `translateZ(${active ? 70 : 46}px) rotateY(calc(var(--ry) * -1)) rotateX(calc(var(--rx) * -1)) scale(${1 / zoom})`,
+          transform: `translateZ(${active ? 70 : 46}px) rotateZ(${-angle}deg) rotateY(calc(var(--ry) * -1)) rotateX(calc(var(--rx) * -1)) scale(${1 / zoom})`,
           transition: 'transform .5s cubic-bezier(.2,.8,.2,1)',
         }}
       >
@@ -91,7 +94,7 @@ function Marker({ t, info, index, zoom, labels, selected, hover, glowing, flash,
           onPointerEnter={() => onHover(t.id)}
           onPointerLeave={() => onHover(null)}
           onClick={(e) => { e.stopPropagation(); onSelect(t.id) }}
-          className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-0.5 ${guest ? 'text-[11px]' : 'text-[10px]'} font-semibold text-white backdrop-blur transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             selected ? 'scale-125 border-primary bg-black/85' : active ? 'scale-125 border-white/40 bg-black/80' : 'border-white/25 bg-black/60'
           }`}
         >
@@ -139,6 +142,15 @@ export function Room3D({
   const stage = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState(520)
   const [hover, setHover] = useState<string | null>(null)
+  // The plan can be turned in 90 degree steps; the choice is remembered for both screens.
+  const [angle, setAngle] = useState(() => {
+    const saved = Number(localStorage.getItem('mezban-rot'))
+    return Number.isFinite(saved) && localStorage.getItem('mezban-rot') !== null ? saved : 90
+  })
+  const turn = (by: number) => setAngle((a) => {
+    localStorage.setItem('mezban-rot', String(a + by))
+    return a + by
+  })
   // guests start at the front door and glide into the room
   const [walked, setWalked] = useState(!guest)
   useEffect(() => {
@@ -148,10 +160,60 @@ export function Room3D({
   }, [walked])
   const shown = guest ? tables.filter(guest.fits) : tables
 
+  // Guest view: pinch, wheel and drag to look closer. Markers live inside the same transform,
+  // so they stay on their tables at every zoom level.
+  const [pan, setPan] = useState({ x: 0, y: 0, k: 1 })
+  const ptrs = useRef(new Map<number, { x: number; y: number }>())
+  const start = useRef({ x: 0, y: 0 })
+  const pinch = useRef<{ d: number; k: number } | null>(null)
+  const dragged = useRef(false)
+  const fixPan = (p: { x: number; y: number; k: number }) => {
+    const k = Math.min(4, Math.max(1, p.k))
+    const lim = ((k - 1) * size) / 2
+    return { k, x: Math.min(lim, Math.max(-lim, p.x)), y: Math.min(lim, Math.max(-lim, p.y)) }
+  }
+  const zoomBy = (f: number) => setPan((p) => fixPan({ ...p, k: p.k * f }))
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    start.current = { x: e.clientX, y: e.clientY }
+    dragged.current = false
+    if (ptrs.current.size === 2) {
+      const [a, b] = [...ptrs.current.values()]
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, k: pan.k }
+    }
+  }
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const prev = ptrs.current.get(e.pointerId)
+    if (!prev) return
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (ptrs.current.size === 2 && pinch.current) {
+      const [a, b] = [...ptrs.current.values()]
+      const k = pinch.current.k * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d)
+      dragged.current = true
+      setPan((p) => fixPan({ ...p, k }))
+    } else if (ptrs.current.size === 1) {
+      if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 6) dragged.current = true
+      if (dragged.current && pan.k > 1) {
+        const dx = e.clientX - prev.x
+        const dy = e.clientY - prev.y
+        setPan((p) => fixPan({ ...p, x: p.x + dx, y: p.y + dy }))
+      }
+    }
+  }
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    ptrs.current.delete(e.pointerId)
+    if (ptrs.current.size < 2) pinch.current = null
+  }
+  useEffect(() => {
+    if (selected) setPan({ x: 0, y: 0, k: 1 })
+  }, [selected])
+
   useEffect(() => {
     const el = stage.current
     if (!el) return
-    const fit = () => setSize(Math.max(260, Math.min(el.clientWidth * 1.1, el.clientHeight * 1.14)))
+    const fit = () => setSize(guest
+      ? Math.max(240, Math.min(el.clientWidth / 1.13, el.clientHeight * 0.91)) // the tilt widens the near edge about 11%
+      : Math.max(260, Math.min(el.clientWidth * 1.1, el.clientHeight * 1.14)))
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -180,8 +242,8 @@ export function Room3D({
     const b = e.currentTarget.getBoundingClientRect()
     const px = (e.clientX - b.left) / b.width - 0.5
     const py = (e.clientY - b.top) / b.height - 0.5
-    e.currentTarget.style.setProperty('--rx', `${20 - py * 14}deg`)
-    e.currentTarget.style.setProperty('--ry', `${px * 18}deg`)
+    e.currentTarget.style.setProperty('--rx', `${20 - py * 5}deg`)
+    e.currentTarget.style.setProperty('--ry', `${px * 6}deg`)
   }
   const reset = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.style.setProperty('--rx', '20deg')
@@ -189,16 +251,24 @@ export function Room3D({
   }
 
   return (
-    <section className="anim-rise rounded-2xl border bg-card p-4 shadow-sm" aria-label="Dining room">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <section
+      className={guest ? 'relative flex h-full min-h-0 flex-col' : 'anim-rise rounded-2xl border bg-card p-4 shadow-sm'}
+      aria-label="Dining room"
+    >
+      <div className={guest ? 'pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2' : 'mb-3 flex flex-wrap items-end justify-between gap-3'}>
+        <div className={guest ? 'pointer-events-auto rounded-xl bg-black/50 px-3 py-2 backdrop-blur' : ''}>
           <p className="text-xs uppercase tracking-[0.2em] text-primary">{guest ? 'Our restaurant' : 'The room'}</p>
-          <h2 className="font-display text-3xl font-semibold leading-tight">See the whole room</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className={`font-display font-semibold leading-tight ${guest ? 'text-2xl' : 'text-3xl'}`}>See the whole room</h2>
+          <p className={`text-sm text-muted-foreground ${guest ? 'max-w-md' : ''}`}>
             {guest
               ? `Booths, dining floor, window booth, lounge and garden. Showing what is free at ${guest.whenLabel}. Tap a table to look closer.`
               : `Showing ${fmt12(view)}${view === now ? ' (now)' : ''}. Move your mouse to look around, pick a table to zoom in.`}
           </p>
+        </div>
+        <div className={`flex flex-wrap items-center gap-3 ${guest ? 'pointer-events-auto rounded-xl bg-black/50 px-3 py-2 backdrop-blur' : ''}`}>
+        <div className="flex items-center gap-1" role="group" aria-label="Rotate the floor plan">
+          <Button type="button" variant="outline" size="sm" aria-label="Rotate left" onClick={() => turn(-90)}><RotateCcw /> Rotate</Button>
+          <Button type="button" variant="outline" size="icon-sm" aria-label="Rotate right" onClick={() => turn(90)}><RotateCw /></Button>
         </div>
         <ul className="flex flex-wrap gap-3 text-sm">
           {legend.map((s, i) => (
@@ -208,14 +278,20 @@ export function Room3D({
             </li>
           ))}
         </ul>
+        </div>
       </div>
 
       <div
         ref={stage}
-        onPointerMove={look}
-        onPointerLeave={reset}
+        onPointerMove={(e) => { look(e); if (guest) onMove(e) }}
+        onPointerDown={guest ? onDown : undefined}
+        onPointerUp={guest ? onUp : undefined}
+        onPointerCancel={guest ? onUp : undefined}
+        onPointerLeave={(e) => { reset(e); if (guest) onUp(e) }}
+        onWheel={guest ? (e) => zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12) : undefined}
+        onClickCapture={guest ? (e) => { if (dragged.current) { e.stopPropagation(); dragged.current = false } } : undefined}
         onClick={() => onSelect(null)}
-        className={`relative overflow-hidden rounded-xl border ${guest ? 'h-[480px] sm:h-[640px]' : 'h-[440px] sm:h-[560px]'}`}
+        className={guest ? 'relative min-h-0 flex-1 touch-none select-none overflow-hidden' : 'relative overflow-hidden rounded-xl border h-[480px] sm:h-[700px]'}
         style={
           {
             perspective: '1700px',
@@ -229,7 +305,7 @@ export function Room3D({
           style={{
             position: 'absolute', left: sel ? '36%' : '50%', top: '50%', width: size, height: size,
             marginLeft: -size / 2, marginTop: -size / 2, transformStyle: 'preserve-3d',
-            transform: `rotateX(var(--rx)) rotateY(var(--ry))${tilt} scale(${zoom}) translate(${tx}px, ${ty}px)`,
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${pan.k}) rotateX(var(--rx)) rotateY(var(--ry))${tilt} rotateZ(${angle}deg) scale(${zoom}) translate(${tx}px, ${ty}px)`,
             transition: guest && walked && !sel && zoom === 1 ? 'transform 3s cubic-bezier(.3,.7,.2,1), left .9s' : 'transform .9s cubic-bezier(.2,.8,.2,1), left .9s cubic-bezier(.2,.8,.2,1)',
           }}
         >
@@ -241,7 +317,7 @@ export function Room3D({
           />
           {shown.map((t, i) => (
             <Marker
-              key={t.id} t={t} info={infos[t.id]} index={i} zoom={zoom}
+              key={t.id} t={t} info={infos[t.id]} index={i} zoom={zoom} angle={angle} guest={!!guest}
               selected={selected === t.id} hover={hover === t.id}
               glowing={glowing.includes(t.id)} flash={flash.includes(t.id)} labels={labels}
               onHover={setHover} onSelect={onSelect}
@@ -291,6 +367,13 @@ export function Room3D({
             </>
           )}
         </div>
+        {guest && (
+          <div className="absolute bottom-3 left-3 z-20 flex flex-col gap-1" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+            <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom in" onClick={() => zoomBy(1.4)}><Plus /></Button>
+            <Button type="button" variant="outline" size="icon-sm" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.4)}><Minus /></Button>
+            {pan.k > 1 && <Button type="button" variant="outline" size="icon-sm" aria-label="Reset view" onClick={() => setPan({ x: 0, y: 0, k: 1 })}><Maximize2 /></Button>}
+          </div>
+        )}
         {guest && (
           <p
             className={`pointer-events-none absolute inset-x-0 top-6 text-center font-display text-3xl text-white/90 transition-opacity duration-[2500ms] ${door ? 'opacity-100' : 'opacity-0'}`}

@@ -1,4 +1,4 @@
-import type { Reservation, Suggestion, Table, TableInfo } from './types'
+import type { Reservation, Suggestion, Table, TableInfo, WaitEntry } from './types'
 
 export const OPEN = 11 * 60
 export const CLOSE = 23 * 60
@@ -40,6 +40,10 @@ export const nowMin = () => {
 
 /** Time a party is expected to stay, by party size. */
 export const durationFor = (party: number) => (party <= 2 ? 60 : party <= 4 ? 90 : 120)
+
+/** Stay lengths a guest can choose, in minutes. Leaving it empty means "usual" for their party size. */
+export const STAYS = [60, 90, 120, 180]
+export const stayLabel = (m: number) => `${m / 60} hr`
 
 const startOf = (r: Reservation) => toMin(r.time)
 const endOf = (r: Reservation) => startOf(r) + r.duration
@@ -89,9 +93,9 @@ export function suggest(
   combos: string[][],
   res: Reservation[],
   now = 0,
+  dur = durationFor(party),
 ): Suggestion | null {
   const start = toMin(time)
-  const dur = durationFor(party)
   const free = (id: string) => tableFree(id, date, start, dur, res, { now })
 
   const single = tables
@@ -116,13 +120,13 @@ export function slotsFor(
   combos: string[][],
   res: Reservation[],
   now: number,
+  dur = durationFor(party),
 ) {
-  const dur = durationFor(party)
   const out: { time: string; ok: boolean; room: boolean }[] = []
   for (let m = OPEN; m + dur <= CLOSE; m += SLOT) {
     const past = date === todayStr() && m < now - 15
-    const ok = !past && suggest(party, date, fmt(m), tables, combos, res, now) !== null
-    const room = !past && !ok && planMakeRoom(party, date, fmt(m), tables, combos, res, now) !== null
+    const ok = !past && suggest(party, date, fmt(m), tables, combos, res, now, dur) !== null
+    const room = !past && !ok && planMakeRoom(party, date, fmt(m), tables, combos, res, now, dur) !== null
     out.push({ time: fmt(m), ok, room })
   }
   return out
@@ -135,12 +139,69 @@ export function estimateWait(
   tables: Table[],
   combos: string[][],
   res: Reservation[],
+  dur = durationFor(party),
 ) {
   const date = todayStr()
   for (let t = now; t <= now + 240; t += 5) {
-    if (suggest(party, date, fmt(t), tables, combos, res, now)) return t - now
+    if (suggest(party, date, fmt(t), tables, combos, res, now, dur)) return t - now
   }
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Fair queue: parties are served in the order they joined.
+// ---------------------------------------------------------------------------
+
+export interface QueueSpot {
+  position: number // 1 = next in line
+  wait: number | null // minutes until a table is ready, null = no table before closing
+  tableIds: string[]
+}
+
+/**
+ * Each party's wait counts every party ahead of them: we hold a table for each person in line
+ * (at the time it frees up), then look for the next party's earliest table around those holds.
+ */
+export function queueEstimates(
+  waitlist: WaitEntry[],
+  now: number,
+  tables: Table[],
+  combos: string[][],
+  res: Reservation[],
+): Map<string, QueueSpot> {
+  const date = todayStr()
+  const out = new Map<string, QueueSpot>()
+  let work = res
+  waitlist
+    .filter((w) => w.status === 'waiting')
+    .forEach((w, i) => {
+      const dur = w.stay ?? durationFor(w.partySize)
+      let spot: QueueSpot = { position: i + 1, wait: null, tableIds: [] }
+      for (let t = now; t <= now + 240 && t + dur <= CLOSE; t += 5) {
+        const sug = suggest(w.partySize, date, fmt(t), tables, combos, work, now, dur)
+        if (!sug) continue
+        spot = { position: i + 1, wait: t - now, tableIds: sug.tableIds }
+        work = [
+          ...work,
+          {
+            id: `hold-${w.id}`, name: w.name, phone: w.phone, partySize: w.partySize, date, time: fmt(t),
+            duration: dur, tableIds: sug.tableIds, status: 'booked', source: 'walk-in',
+          },
+        ]
+        break
+      }
+      out.set(w.id, spot)
+    })
+  return out
+}
+
+/** What a new party would be told if they joined the queue right now. */
+export function quoteWait(
+  waitlist: WaitEntry[], party: number, stay: number | undefined, now: number,
+  tables: Table[], combos: string[][], res: Reservation[],
+): QueueSpot {
+  const probe: WaitEntry = { id: 'probe', name: '', phone: '', partySize: party, addedAt: now, status: 'waiting', stay }
+  return queueEstimates([...waitlist, probe], now, tables, combos, res).get('probe')!
 }
 
 /** What is happening at one table at a chosen time of day. */
@@ -235,10 +296,9 @@ function relocate(
 /** Smallest set of table swaps that frees a table for this party, or null if impossible. */
 export function planMakeRoom(
   party: number, date: string, time: string, tables: Table[], combos: string[][],
-  res: Reservation[], now = 0,
+  res: Reservation[], now = 0, dur = durationFor(party),
 ): RoomPlan | null {
   const s = toMin(time)
-  const dur = durationFor(party)
   const ctx: Ctx = { tables, now }
   const seatsOf = (id: string) => tables.find((t) => t.id === id)?.seats ?? 0
 

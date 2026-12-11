@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { ArrowRight, Minus, Plus, Shuffle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { StayPicker } from '@/components/StayPicker'
 import type { Actions } from '@/lib/store'
 import type { AppState } from '@/lib/types'
 import type { Preview } from '@/components/Timeline'
@@ -26,6 +27,8 @@ export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, 
   const [date, setDate] = useState(todayStr())
   const [time, setTime] = useState('')
   const [touched, setTouched] = useState(false)
+  const [stay, setStay] = useState<number | undefined>(undefined)
+  const dur = stay ?? durationFor(party)
 
   // A table picked in the room limits the search to that table only.
   const scope = useMemo(
@@ -35,19 +38,19 @@ export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, 
     [pinned, state.tables, state.combos],
   )
   const slots = useMemo(
-    () => slotsFor(party, date, scope.tables, scope.combos, state.reservations, now),
-    [party, date, scope, state.reservations, now],
+    () => slotsFor(party, date, scope.tables, scope.combos, state.reservations, now, dur),
+    [party, date, scope, state.reservations, now, dur],
   )
   const sug = useMemo(
-    () => (time ? suggest(party, date, time, scope.tables, scope.combos, state.reservations, now) : null),
-    [party, date, time, scope, state.reservations, now],
+    () => (time ? suggest(party, date, time, scope.tables, scope.combos, state.reservations, now, dur) : null),
+    [party, date, time, scope, state.reservations, now, dur],
   )
   const plan = useMemo(
     () =>
       time && !sug
-        ? planMakeRoom(party, date, time, scope.tables, scope.combos, state.reservations, now)
+        ? planMakeRoom(party, date, time, scope.tables, scope.combos, state.reservations, now, dur)
         : null,
-    [party, date, time, sug, scope, state.reservations, now],
+    [party, date, time, sug, scope, state.reservations, now, dur],
   )
   const target = sug ?? plan?.target ?? null
   const noSlots = slots.every((s) => !s.ok && !s.room)
@@ -61,10 +64,10 @@ export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, 
   useEffect(() => {
     onPreview(
       target && time && date === todayStr()
-        ? { ids: target.tableIds, start: toMin(time), dur: durationFor(party), moves: plan?.moves ?? [] }
+        ? { ids: target.tableIds, start: toMin(time), dur, moves: plan?.moves ?? [] }
         : null,
     )
-  }, [target, time, party, date, plan, onPreview])
+  }, [target, time, dur, date, plan, onPreview])
   useEffect(() => () => onPreview(null), [onPreview])
 
   const nameErr = touched && !name.trim() ? 'Enter a name' : ''
@@ -77,7 +80,7 @@ export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, 
       if (!time) toast.error('Pick a time slot')
       return
     }
-    const input = { name: name.trim(), phone, partySize: party, date, time, tableIds: target.tableIds }
+    const input = { name: name.trim(), phone, partySize: party, date, time, tableIds: target.tableIds, duration: dur }
     const res = plan ? actions.bookWithMoves(input, plan) : actions.addReservation(input)
     if (!res.ok) return void toast.error(res.error)
     toast.success(
@@ -126,9 +129,11 @@ export function BookingForm({ state, now, actions, onPreview, onTime, onBooked, 
         </label>
       </div>
 
+      <StayPicker party={party} value={stay} onChange={setStay} />
+
       <fieldset>
         <legend className="mb-2 text-sm font-medium">
-          Time <span className="font-normal text-muted-foreground">· stay about {durationFor(party)} min</span>
+          Time <span className="font-normal text-muted-foreground">· stay about {dur} min</span>
         </legend>
         {noSlots ? (
           <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">

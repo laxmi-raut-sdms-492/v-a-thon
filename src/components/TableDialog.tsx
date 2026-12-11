@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { StayPicker } from '@/components/StayPicker'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
@@ -21,6 +22,7 @@ const TITLE = { free: 'Free', reserved: 'Reserved', occupied: 'Occupied', cleani
 
 export function TableDialog({ table, info, now, actions, onClose }: Props) {
   const [party, setParty] = useState(2)
+  const [stay, setStay] = useState<number | undefined>(undefined)
   const [name, setName] = useState('')
 
   if (!table || !info) return null
@@ -37,7 +39,7 @@ export function TableDialog({ table, info, now, actions, onClose }: Props) {
           <DialogTitle>Table {table.id} · {table.seats} seats · {TITLE[info.status]}</DialogTitle>
           <DialogDescription>
             {r
-              ? `${r.name}, party of ${r.partySize}, ${fmt12(toMin(r.time))}${r.phone ? ` · ${r.phone}` : ''}`
+              ? `${r.name}, party of ${r.partySize}, ${fmt12(toMin(r.time))}${r.phone ? ` · ${r.phone}` : ''} · stays ${r.duration} min`
               : info.status === 'cleaning' ? 'Reset the table, then mark it ready.'
               : info.next ? `Next booking ${fmt12(toMin(info.next.time))} (${info.next.name}).` : 'No more bookings today.'}
           </DialogDescription>
@@ -57,12 +59,13 @@ export function TableDialog({ table, info, now, actions, onClose }: Props) {
               <Button type="button" variant="outline" size="sm" aria-label="More guests"
                 onClick={() => setParty((p) => Math.min(table.seats, p + 1))}>+</Button>
             </div>
+            <StayPicker party={party} value={stay} onChange={setStay} />
           </div>
         )}
 
         <DialogFooter>
           {info.status === 'free' && (
-            <Button onClick={() => run(actions.walkIn([table.id], party, name, now), `Seated at ${table.id}`)}>
+            <Button onClick={() => run(actions.walkIn([table.id], party, name, now, stay), `Seated at ${table.id}`)}>
               Seat walk-in now
             </Button>
           )}

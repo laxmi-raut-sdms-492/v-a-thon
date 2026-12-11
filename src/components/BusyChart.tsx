@@ -98,7 +98,7 @@ export function BusyChart({ tables, reservations, date, now }: Props) {
 
           <div className="relative mt-1 h-4 text-[10px] tabular-nums text-muted-foreground" aria-hidden>
             {slots.map((s, i) =>
-              s.min % 120 === 0 || s.min === slots[0].min ? (
+              (s.min % 120 === 0 || s.min === slots[0].min) && Math.abs(i - nowIdx) > 2 ? (
                 <span key={s.time} className="absolute -translate-x-1/2" style={{ left: `${((i + 0.5) / n) * 100}%` }}>
                   {fmt12(s.min).replace(':00 ', ' ')}
                 </span>

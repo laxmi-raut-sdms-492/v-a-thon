@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AppState, Reservation } from './types'
-import { durationFor, fmt, suggest, tableFree, todayStr, toMin } from './booking'
+import { durationFor, fmt, queueEstimates, tableFree, todayStr, toMin } from './booking'
 import type { RoomPlan } from './booking'
 import { makeSeed } from './seed'
 
@@ -50,9 +50,9 @@ export function useStore() {
   const actions = {
     addReservation(input: {
       name: string; phone: string; partySize: number; date: string; time: string; tableIds: string[]
-      source?: Reservation['source']
+      source?: Reservation['source']; duration?: number
     }): Result {
-      const dur = durationFor(input.partySize)
+      const dur = input.duration ?? durationFor(input.partySize)
       const start = toMin(input.time)
       if (!input.tableIds.every((id) => tableFree(id, input.date, start, dur, state.reservations)))
         return fail('That table was just taken. Pick another time.')
@@ -65,13 +65,13 @@ export function useStore() {
 
     /** Make Room: apply every table swap and the new booking in one update, after re-checking. */
     bookWithMoves(
-      input: { name: string; phone: string; partySize: number; date: string; time: string; tableIds: string[] },
+      input: { name: string; phone: string; partySize: number; date: string; time: string; tableIds: string[]; duration?: number },
       plan: RoomPlan,
     ): Result {
       const moved = new Map(plan.moves.map((m) => [m.resId, m.to]))
       const apply = (r: Reservation) => (moved.has(r.id) ? { ...r, tableIds: moved.get(r.id)! } : r)
       const work = state.reservations.map(apply)
-      const dur = durationFor(input.partySize)
+      const dur = input.duration ?? durationFor(input.partySize)
       const start = toMin(input.time)
       const movedOk = work
         .filter((r) => moved.has(r.id))
@@ -118,8 +118,8 @@ export function useStore() {
       setState((s) => ({ ...s, cleaning: s.cleaning.filter((c) => c !== tableId) })),
 
     /** Walk-in seated straight away. */
-    walkIn(tableIds: string[], partySize: number, name: string, now: number): Result {
-      const dur = durationFor(partySize)
+    walkIn(tableIds: string[], partySize: number, name: string, now: number, stay?: number): Result {
+      const dur = stay ?? durationFor(partySize)
       const date = todayStr()
       if (!tableIds.every((t) => tableFree(t, date, now, dur, state.reservations, { now })))
         return fail('A booking is coming for this table soon. Pick another.')
@@ -135,14 +135,19 @@ export function useStore() {
       return OK
     },
 
-    joinWaitlist(name: string, phone: string, partySize: number, now: number) {
+    /** Returns the new entry's id so a guest page can follow their place in line. */
+    joinWaitlist(
+      name: string, phone: string, partySize: number, now: number, opts: { stay?: number; online?: boolean } = {},
+    ) {
+      const id = uid()
       setState((s) => ({
         ...s,
         waitlist: [
           ...s.waitlist,
-          { id: uid(), name: name.trim() || 'Guest', phone, partySize, addedAt: now, status: 'waiting' },
+          { id, name: name.trim() || 'Guest', phone, partySize, addedAt: now, status: 'waiting', ...opts },
         ],
       }))
+      return id
     },
 
     leaveWaitlist: (id: string) =>
@@ -154,11 +159,13 @@ export function useStore() {
     seatFromWaitlist(id: string, now: number): Result {
       const w = state.waitlist.find((x) => x.id === id)
       if (!w) return fail('Not found')
-      const sug = suggest(w.partySize, todayStr(), fmt(now), state.tables, state.combos, state.reservations, now)
-      if (!sug) return fail('No table is free for this party right now.')
+      // Fair queue: only a party whose turn has come (a table is free for them around everyone ahead).
+      const spot = queueEstimates(state.waitlist, now, state.tables, state.combos, state.reservations).get(id)
+      if (!spot || spot.wait !== 0) return fail('No table is free for this party right now.')
+      const sug = { tableIds: spot.tableIds }
       const res: Reservation = {
         id: uid(), name: w.name, phone: w.phone, partySize: w.partySize, date: todayStr(),
-        time: fmt(now), duration: durationFor(w.partySize), tableIds: sug.tableIds,
+        time: fmt(now), duration: w.stay ?? durationFor(w.partySize), tableIds: sug.tableIds,
         status: 'seated', source: 'walk-in',
       }
       setState((s) => ({

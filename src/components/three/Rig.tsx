@@ -86,12 +86,11 @@ export function Rig({ phase, onIntroDone, apiRef }: Props) {
     if (phase === 'intro') t0.current = 0
   }, [phase])
 
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     const c = controls.current
     if (!c) return
     if (phase === 'door') {
-      const s = clock.elapsedTime
-      camera.position.set(DOOR_X + Math.sin(s * 0.25) * 0.9, 1.75 + Math.sin(s * 0.4) * 0.05, FRONT_Z + 9)
+      camera.position.set(DOOR_X, 1.75, FRONT_Z + 9)
       c.target.set(DOOR_X, 1.7, FRONT_Z - 2)
       camera.lookAt(c.target)
       return

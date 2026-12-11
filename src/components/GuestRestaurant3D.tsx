@@ -5,8 +5,9 @@ import { CalendarCheck, Expand, LogOut, Minus, Plus, Shrink, X } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Toaster } from '@/components/ui/sonner'
+import { StayPicker } from '@/components/StayPicker'
 import { useStore } from '@/lib/store'
-import { CLOSE, OPEN, SLOT, dateStr, durationFor, fmt, fmt12, nowMin, tableFree, todayStr } from '@/lib/booking'
+import { CLOSE, OPEN, SLOT, dateStr, durationFor, fmt, fmt12, nowMin, stayLabel, tableFree, todayStr } from '@/lib/booking'
 import { DOOR_X, FRONT_Z, LEFT_X, VIEWS, specFor } from '@/lib/layout3d'
 import { Restaurant } from '@/components/three/Restaurant'
 import { TableModel } from '@/components/three/TableModel'
@@ -26,7 +27,7 @@ const hasWebGL = () => {
   try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false }
 }
 
-interface Done { name: string; date: string; time: string; party: number; table: string }
+interface Done { name: string; date: string; time: string; party: number; table: string; stay: number }
 
 /** The guest side: walk into a real 3D restaurant, look around, pick a table, book it. */
 export default function GuestRestaurant3D() {
@@ -35,6 +36,7 @@ export default function GuestRestaurant3D() {
   const [phase, setPhase] = useState<Phase>('door')
   const [party, setParty] = useState(2)
   const [offset, setOffset] = useState(0)
+  const [stay, setStay] = useState<number | undefined>(undefined)
   const [sel, setSel] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [time, setTime] = useState('')
@@ -48,7 +50,7 @@ export default function GuestRestaurant3D() {
   const rig = useRef<RigApi | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const date = dateStr(offset)
-  const dur = durationFor(party)
+  const dur = stay ?? durationFor(party)
 
   useEffect(() => {
     const id = setInterval(() => setNow(nowMin()), 30_000)
@@ -117,7 +119,7 @@ export default function GuestRestaurant3D() {
   }
   const exit = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
-    window.location.hash = '#/book/classic'
+    window.location.hash = '#/book'
   }
 
   const nameErr = touched && !name.trim() ? 'Enter your name' : ''
@@ -129,10 +131,10 @@ export default function GuestRestaurant3D() {
     if (!sel || !time) return
     if (!name.trim() || phone.replace(/\D/g, '').length < 10) return
     const res = actions.addReservation({
-      name: name.trim(), phone, partySize: party, date, time, tableIds: [sel], source: 'online',
+      name: name.trim(), phone, partySize: party, date, time, tableIds: [sel], source: 'online', duration: dur,
     })
     if (!res.ok) return void toast.error(res.error)
-    setDone({ name: name.trim(), date, time, party, table: sel })
+    setDone({ name: name.trim(), date, time, party, table: sel, stay: dur })
   }
   function again() {
     setDone(null); setSel(null); setTime(''); setStep('info'); setName(''); setPhone(''); setTouched(false)
@@ -191,6 +193,7 @@ export default function GuestRestaurant3D() {
             <h1 className="font-display text-5xl font-semibold leading-none">Mezban</h1>
             <p className="mt-3 text-sm text-muted-foreground">How many are dining? We will show the tables that fit.</p>
             <div className="mt-4 flex justify-center">{stepper}</div>
+            <div className="mt-4 text-left"><StayPicker party={party} value={stay} onChange={(v) => { setStay(v); setTime('') }} /></div>
             <Button size="lg" className="mt-5 w-full" onClick={enter}>Enter the restaurant</Button>
             <a href="#/book/classic" className="mt-3 inline-block text-xs text-muted-foreground underline">Skip the 3D tour</a>
           </div>
@@ -268,7 +271,6 @@ export default function GuestRestaurant3D() {
                     {openCount(selSpec.id) ? `${openCount(selSpec.id)} times free` : 'Fully booked'}
                   </dd>
                 </div>
-                <div className="flex justify-between"><dt className="text-muted-foreground">Stay</dt><dd>about {dur} min</dd></div>
               </dl>
 
               {step === 'info' ? (
@@ -296,7 +298,7 @@ export default function GuestRestaurant3D() {
               ) : (
                 <form onSubmit={confirm} noValidate className="mt-4 grid gap-3">
                   <p className="rounded-lg bg-white/5 px-3 py-2 text-sm">
-                    {dayLabel(offset)} at <b>{fmt12(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))}</b> · {party} guests
+                    {dayLabel(offset)} at <b>{fmt12(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))}</b> · {party} guests · {stayLabel(dur)}
                   </p>
                   <label className="grid gap-1 text-sm font-medium">
                     Your name
@@ -335,6 +337,7 @@ export default function GuestRestaurant3D() {
               <div className="flex justify-between"><dt className="text-muted-foreground">Day</dt><dd>{longDate(done.date)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Time</dt><dd>{fmt12(Number(done.time.slice(0, 2)) * 60 + Number(done.time.slice(3)))}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Guests</dt><dd>{done.party}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Stay</dt><dd>{stayLabel(done.stay)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted-foreground">Table</dt><dd>{done.table}</dd></div>
             </dl>
             <p className="text-xs text-muted-foreground">Please arrive within 15 minutes of your time.</p>

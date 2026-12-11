@@ -33,6 +33,10 @@ export interface WaitEntry {
   partySize: number
   addedAt: number // minutes since midnight
   status: 'waiting' | 'seated' | 'left'
+  /** how long the party says they will stay, in minutes (usual time for their size if empty) */
+  stay?: number
+  /** joined from the guest queue page */
+  online?: boolean
 }
 
 export interface AppState {
