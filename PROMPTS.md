@@ -16,3 +16,4 @@ Tool: Claude Code (Sonnet 5.5; no Fable). Problem given at event start: "Design 
 - Round tables rendered as ovals and a label overlapped a table; found from a screenshot and fixed.
 - Chose to keep Make Room depth-limited after reasoning about cost vs. benefit.
 | 8 | UI | Shared a restaurant-site reference (3D room with hotspots) and asked for the same feel with motion and pick-a-table | Dark warm theme, CSS 3D room (Room3D), pinned-table booking, timeline |
+| 9 | Guest 3D | Asked for a real 3D guest experience: walk in from the street, explore with mouse and keyboard, pick a table in 3D, full screen | three.js scene (src/components/three), camera rig with intro flight, WASD, fly-to, table panel with time slots, classic form kept as fallback |

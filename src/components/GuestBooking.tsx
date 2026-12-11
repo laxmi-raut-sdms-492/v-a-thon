@@ -91,7 +91,7 @@ export function GuestBooking() {
       <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         <header className="lg:col-span-2">
           <h1 className="text-2xl font-semibold tracking-tight">Mezban<span className="text-primary">.</span></h1>
-          <p className="text-sm text-muted-foreground">Book a table in a few taps.</p>
+          <p className="text-sm text-muted-foreground">Book a table in a few taps. <a href="#/book" className="text-primary underline">Walk into the 3D restaurant</a></p>
         </header>
 
         <div className="min-w-0 lg:order-1">
